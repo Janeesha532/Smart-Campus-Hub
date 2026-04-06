@@ -1,0 +1,74 @@
+package com.smartcampus.entity;
+
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+
+/**
+ * JPA Entity representing a campus resource (lecture hall, lab, meeting room, or equipment).
+ * Tracks availability windows, capacity, and operational status.
+ */
+@Entity
+@Table(name = "resources")
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Resource {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ResourceType type;
+
+    @Column
+    private Integer capacity;
+
+    @Column(nullable = false)
+    private String location;
+
+    @Column(name = "availability_start", nullable = false)
+    private LocalTime availabilityStart;
+
+    @Column(name = "availability_end", nullable = false)
+    private LocalTime availabilityEnd;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private ResourceStatus status = ResourceStatus.ACTIVE;
+
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    /**
+     * Automatically sets creation and update timestamps before persisting.
+     */
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    /**
+     * Updates the timestamp before each update operation.
+     */
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+}
