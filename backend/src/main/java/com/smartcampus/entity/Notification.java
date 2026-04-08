@@ -43,7 +43,7 @@ public class Notification {
     @Column(name = "reference_type", length = 20)
     private String referenceType;
 
-    @Column(nullable = false)
+    @Column(name = "`read`", nullable = false)
     @Builder.Default
     private Boolean read = false;
 

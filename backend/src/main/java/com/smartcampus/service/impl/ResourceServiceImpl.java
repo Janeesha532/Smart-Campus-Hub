@@ -33,6 +33,8 @@ public class ResourceServiceImpl implements ResourceService {
 
     private final ResourceRepository resourceRepository;
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
+    private static final LocalTime EQUIPMENT_DEFAULT_START = LocalTime.of(0, 0);
+    private static final LocalTime EQUIPMENT_DEFAULT_END = LocalTime.of(23, 59);
 
     // Constructor injection as per best practices
     public ResourceServiceImpl(ResourceRepository resourceRepository) {
@@ -41,16 +43,39 @@ public class ResourceServiceImpl implements ResourceService {
 
     @Override
     public ResourceResponseDTO createResource(ResourceRequestDTO dto) {
-        validateTimeRange(dto.getAvailabilityStart(), dto.getAvailabilityEnd());
+        boolean isEquipment = "EQUIPMENT".equalsIgnoreCase(dto.getType());
+        
+        // Only validate times for room types (not equipment)
+        if (!isEquipment) {
+            validateTimeRange(dto.getAvailabilityStart(), dto.getAvailabilityEnd());
+        }
+
+        LocalTime availabilityStart = isEquipment
+                ? EQUIPMENT_DEFAULT_START
+                : LocalTime.parse(dto.getAvailabilityStart(), timeFormatter);
+        LocalTime availabilityEnd = isEquipment
+                ? EQUIPMENT_DEFAULT_END
+                : LocalTime.parse(dto.getAvailabilityEnd(), timeFormatter);
 
         Resource resource = Resource.builder()
                 .name(dto.getName())
                 .type(ResourceType.valueOf(dto.getType().toUpperCase()))
                 .capacity(dto.getCapacity())
                 .location(dto.getLocation())
-                .availabilityStart(LocalTime.parse(dto.getAvailabilityStart(), timeFormatter))
-                .availabilityEnd(LocalTime.parse(dto.getAvailabilityEnd(), timeFormatter))
+                .availabilityStart(availabilityStart)
+                .availabilityEnd(availabilityEnd)
                 .status(ResourceStatus.valueOf(dto.getStatus().toUpperCase()))
+                // Room fields
+                .building(dto.getBuilding())
+                .floor(dto.getFloor())
+                .roomNumber(dto.getRoomNumber())
+                .hasProjector(dto.getHasProjector())
+                .hasAC(dto.getHasAC())
+                // Equipment fields
+                .quantity(dto.getQuantity())
+                .storageLocation(dto.getStorageLocation())
+                .brand(dto.getBrand())
+                .model(dto.getModel())
                 .build();
 
         Resource saved = resourceRepository.save(resource);
@@ -88,15 +113,38 @@ public class ResourceServiceImpl implements ResourceService {
         Resource existing = resourceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(id));
 
-        validateTimeRange(dto.getAvailabilityStart(), dto.getAvailabilityEnd());
+        boolean isEquipment = "EQUIPMENT".equalsIgnoreCase(dto.getType());
+        
+        // Only validate times for room types (not equipment)
+        if (!isEquipment) {
+            validateTimeRange(dto.getAvailabilityStart(), dto.getAvailabilityEnd());
+        }
+
+        LocalTime availabilityStart = isEquipment
+                ? (existing.getAvailabilityStart() != null ? existing.getAvailabilityStart() : EQUIPMENT_DEFAULT_START)
+                : LocalTime.parse(dto.getAvailabilityStart(), timeFormatter);
+        LocalTime availabilityEnd = isEquipment
+                ? (existing.getAvailabilityEnd() != null ? existing.getAvailabilityEnd() : EQUIPMENT_DEFAULT_END)
+                : LocalTime.parse(dto.getAvailabilityEnd(), timeFormatter);
 
         existing.setName(dto.getName());
         existing.setType(ResourceType.valueOf(dto.getType().toUpperCase()));
         existing.setCapacity(dto.getCapacity());
         existing.setLocation(dto.getLocation());
-        existing.setAvailabilityStart(LocalTime.parse(dto.getAvailabilityStart(), timeFormatter));
-        existing.setAvailabilityEnd(LocalTime.parse(dto.getAvailabilityEnd(), timeFormatter));
+        existing.setAvailabilityStart(availabilityStart);
+        existing.setAvailabilityEnd(availabilityEnd);
         existing.setStatus(ResourceStatus.valueOf(dto.getStatus().toUpperCase()));
+        // Room fields
+        existing.setBuilding(dto.getBuilding());
+        existing.setFloor(dto.getFloor());
+        existing.setRoomNumber(dto.getRoomNumber());
+        existing.setHasProjector(dto.getHasProjector());
+        existing.setHasAC(dto.getHasAC());
+        // Equipment fields
+        existing.setQuantity(dto.getQuantity());
+        existing.setStorageLocation(dto.getStorageLocation());
+        existing.setBrand(dto.getBrand());
+        existing.setModel(dto.getModel());
 
         Resource updated = resourceRepository.save(existing);
         return mapToDTO(updated);
@@ -200,6 +248,17 @@ public class ResourceServiceImpl implements ResourceService {
                 .status(resource.getStatus().name())
                 .createdAt(resource.getCreatedAt())
                 .updatedAt(resource.getUpdatedAt())
+                // Room fields
+                .building(resource.getBuilding())
+                .floor(resource.getFloor())
+                .roomNumber(resource.getRoomNumber())
+                .hasProjector(resource.getHasProjector())
+                .hasAC(resource.getHasAC())
+                // Equipment fields
+                .quantity(resource.getQuantity())
+                .storageLocation(resource.getStorageLocation())
+                .brand(resource.getBrand())
+                .model(resource.getModel())
                 .build();
     }
 }

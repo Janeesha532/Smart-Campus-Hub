@@ -29,6 +29,19 @@ public class ResourceResponseDTO {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
+    // Room-specific fields
+    private String building;
+    private Integer floor;
+    private String roomNumber;
+    private Boolean hasProjector;
+    private Boolean hasAC;
+
+    // Equipment-specific fields
+    private Integer quantity;
+    private String storageLocation;
+    private String brand;
+    private String model;
+
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
     /**

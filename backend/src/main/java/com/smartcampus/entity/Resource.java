@@ -49,6 +49,35 @@ public class Resource {
     @Builder.Default
     private ResourceStatus status = ResourceStatus.ACTIVE;
 
+    // Room-specific fields (for LECTURE_HALL, LAB, MEETING_ROOM)
+    @Column(length = 100)
+    private String building;
+
+    @Column
+    private Integer floor;
+
+    @Column(length = 20)
+    private String roomNumber;
+
+    @Column
+    private Boolean hasProjector;
+
+    @Column
+    private Boolean hasAC;
+
+    // Equipment-specific fields (for EQUIPMENT)
+    @Column
+    private Integer quantity;
+
+    @Column(length = 100)
+    private String storageLocation;
+
+    @Column(length = 50)
+    private String brand;
+
+    @Column(length = 50)
+    private String model;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 

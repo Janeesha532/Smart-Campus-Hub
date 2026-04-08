@@ -11,7 +11,7 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('token'));
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!!localStorage.getItem('token'));
 
   // Configure axios defaults
   useEffect(() => {
@@ -22,40 +22,43 @@ export const AuthProvider = ({ children }) => {
     }
   }, [token]);
 
-  // Verify token on mount
+  // Verify token whenever it changes
   useEffect(() => {
     const verifyToken = async () => {
-      const storedToken = localStorage.getItem('token');
-      if (storedToken) {
-        try {
-          axios.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
-          const response = await apiClient.get('/auth/me');
-          const payload = response.data;
-          if (payload?.id) {
-            setUser(payload);
-            setToken(storedToken);
-          } else if (payload?.success && payload?.data) {
-            setUser(payload.data);
-            setToken(storedToken);
-          } else {
-            logout();
-          }
-        } catch (error) {
-          console.error('Token verification failed:', error);
+      if (!token) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const response = await apiClient.get('/auth/me');
+        const payload = response.data;
+        if (payload?.id) {
+          setUser(payload);
+        } else if (payload?.success && payload?.data) {
+          setUser(payload.data);
+        } else {
           logout();
         }
+      } catch (error) {
+        console.error('Token verification failed:', error);
+        logout();
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
 
     verifyToken();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   const login = (token, userData) => {
     localStorage.setItem('token', token);
     setToken(token);
-    setUser(userData);
-    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    setUser(userData ?? null);
+    setLoading(userData ? false : true);
   };
 
   const logout = () => {
@@ -63,6 +66,7 @@ export const AuthProvider = ({ children }) => {
     setToken(null);
     setUser(null);
     delete axios.defaults.headers.common['Authorization'];
+    setLoading(false);
   };
 
   const isAuthenticated = !!user;

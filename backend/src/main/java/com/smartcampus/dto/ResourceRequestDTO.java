@@ -33,15 +33,42 @@ public class ResourceRequestDTO {
     @NotBlank(message = "Location is required")
     private String location;
 
-    @NotNull(message = "Availability start time is required")
+    // Only required for room types, not for equipment
     @Pattern(regexp = "^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$", message = "Time must be in HH:mm format")
     private String availabilityStart;
 
-    @NotNull(message = "Availability end time is required")
+    // Only required for room types, not for equipment
     @Pattern(regexp = "^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$", message = "Time must be in HH:mm format")
     private String availabilityEnd;
 
     @NotNull(message = "Status is required")
     @Pattern(regexp = "^(ACTIVE|OUT_OF_SERVICE)$", message = "Status must be ACTIVE or OUT_OF_SERVICE")
     private String status;
+
+    // Room-specific fields
+    @Size(max = 100, message = "Building must not exceed 100 characters")
+    private String building;
+
+    @Min(value = 0, message = "Floor must be 0 or greater")
+    private Integer floor;
+
+    @Size(max = 20, message = "Room number must not exceed 20 characters")
+    private String roomNumber;
+
+    private Boolean hasProjector;
+
+    private Boolean hasAC;
+
+    // Equipment-specific fields
+    @Min(value = 1, message = "Quantity must be at least 1")
+    private Integer quantity;
+
+    @Size(max = 100, message = "Storage location must not exceed 100 characters")
+    private String storageLocation;
+
+    @Size(max = 50, message = "Brand must not exceed 50 characters")
+    private String brand;
+
+    @Size(max = 50, message = "Model must not exceed 50 characters")
+    private String model;
 }

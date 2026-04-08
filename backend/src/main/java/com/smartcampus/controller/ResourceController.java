@@ -11,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 /**
  * REST Controller for managing campus resources.
  * Provides endpoints for CRUD operations and analytics for the Facilities & Assets Catalogue.
@@ -88,6 +90,40 @@ public class ResourceController {
     public ResponseEntity<Void> deleteResource(@PathVariable Long id) {
         resourceService.deleteResource(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Updates resource status (ACTIVE/OUT_OF_SERVICE). Admin only.
+     */
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ResourceResponseDTO> updateResourceStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> request) {
+        String status = request.get("status");
+        // Fetch current resource, update status, and save
+        ResourceResponseDTO current = resourceService.getResourceById(id);
+        // Create DTO with new status
+        ResourceRequestDTO dto = new ResourceRequestDTO();
+        dto.setName(current.getName());
+        dto.setType(current.getType());
+        dto.setLocation(current.getLocation());
+        dto.setStatus(status);
+        dto.setAvailabilityStart(current.getAvailabilityStart());
+        dto.setAvailabilityEnd(current.getAvailabilityEnd());
+        dto.setCapacity(current.getCapacity());
+        dto.setBuilding(current.getBuilding());
+        dto.setFloor(current.getFloor());
+        dto.setRoomNumber(current.getRoomNumber());
+        dto.setHasProjector(current.getHasProjector());
+        dto.setHasAC(current.getHasAC());
+        dto.setQuantity(current.getQuantity());
+        dto.setStorageLocation(current.getStorageLocation());
+        dto.setBrand(current.getBrand());
+        dto.setModel(current.getModel());
+        
+        ResourceResponseDTO updated = resourceService.updateResource(id, dto);
+        return ResponseEntity.ok(updated);
     }
 
     /**
