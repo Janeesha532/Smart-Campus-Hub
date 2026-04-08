@@ -1,20 +1,21 @@
 import axios from 'axios';
+import apiClient from '../config/axiosConfig';
 
 // Resource Service
 export const resourceService = {
-  getAll: (params) => axios.get('/api/resources', { params }),
-  getById: (id) => axios.get(`/api/resources/${id}`),
-  create: (data) => axios.post('/api/resources', data),
-  update: (id, data) => axios.put(`/api/resources/${id}`, data),
-  delete: (id) => axios.delete(`/api/resources/${id}`),
-  updateStatus: (id, status) => axios.patch(`/api/resources/${id}/status`, { status }),
-  getAnalytics: () => axios.get('/api/resources/admin/analytics'),
+  getAll: (params) => apiClient.get('/resources', { params }),
+  getById: (id) => apiClient.get(`/resources/${id}`),
+  create: (data) => apiClient.post('/resources', data),
+  update: (id, data) => apiClient.put(`/resources/${id}`, data),
+  delete: (id) => apiClient.delete(`/resources/${id}`),
+  updateStatus: (id, status) => apiClient.patch(`/resources/${id}/status`, { status }),
+  getAnalytics: () => apiClient.get('/resources/admin/analytics'),
 };
 
 // Booking Service
 export const bookingService = {
   getMyBookings: () => axios.get('/api/bookings/my'),
-  getAll: (params) => axios.get('/api/bookings/admin/all', { params }),
+  getAll: (params) => axios.get('/api/admin/bookings', { params }),
   getById: (id) => axios.get(`/api/bookings/${id}`),
   create: (data) => axios.post('/api/bookings', data),
   checkConflict: (resourceId, startTime, endTime) => 
@@ -28,7 +29,7 @@ export const bookingService = {
 
 // Ticket Service
 export const ticketService = {
-  getAll: (params) => axios.get('/api/tickets', { params }),
+  getAll: (params) => axios.get('/api/admin/tickets', { params }),
   getMyTickets: () => axios.get('/api/tickets/my'),
   getAssigned: () => axios.get('/api/tickets/assigned'),
   getById: (id) => axios.get(`/api/tickets/${id}`),
@@ -67,7 +68,7 @@ export const notificationService = {
 export const userService = {
   getCurrent: () => axios.get('/api/users/me'),
   updateProfile: (data) => axios.put('/api/users/me', data),
-  getAll: () => axios.get('/api/users/admin/all'),
-  updateRole: (id, role) => axios.patch(`/api/users/admin/${id}/role`, { role }),
-  deactivate: (id) => axios.delete(`/api/users/admin/${id}`),
+  getAll: () => axios.get('/api/admin/users'),
+  updateRole: (id, role) => axios.patch(`/api/admin/users/${id}/role`, { role }),
+  deactivate: (id) => axios.delete(`/api/admin/users/${id}`),
 };

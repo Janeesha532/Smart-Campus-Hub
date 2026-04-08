@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import useTicket from '../hooks/useTicket';
-import useAuth from '../hooks/useAuth';
+import { useAuth } from '../context/AuthContext';
 import ticketService from '../services/ticketService';
 import TicketStatusBadge from '../components/tickets/StatusBadge';
 import PriorityBadge from '../components/tickets/PriorityBadge';

@@ -196,6 +196,11 @@ code {
   color: white;
 }
 
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .badge-closed {
   background-color: #6c757d;
   color: white;

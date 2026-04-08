@@ -1,8 +1,7 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './components/auth/ProtectedRoute';
-import Navbar from './components/layout/Navbar';
+import SimpleNavbar from './components/layout/SimpleNavbar';
 
 // Public pages
 import LoginPage from './pages/LoginPage';
@@ -12,45 +11,26 @@ import UnauthorizedPage from './pages/UnauthorizedPage';
 // Protected pages (any authenticated user)
 import NotificationsPage from './pages/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
+import Resources from './pages/Resources';
+import ResourceForm from './pages/ResourceForm';
+import Bookings from './pages/Bookings';
+import BookingRequestPage from './pages/BookingRequestPage';
+import MyBookingsPage from './pages/MyBookingsPage';
+import Tickets from './pages/Tickets';
+import TicketFormPage from './pages/TicketFormPage';
+import MyTicketsPage from './pages/MyTicketsPage';
+import TicketDetailPage from './pages/TicketDetailPage';
+import Home from './pages/Home';
 
 // Admin pages
 import AdminUsersPage from './pages/AdminUsersPage';
+import AdminDashboard from './pages/AdminDashboard';
 
-// Placeholder components for routes from other modules
-const DashboardPage = () => (
-  <div className="min-h-screen bg-gray-50 p-8">
-    <h1 className="text-2xl font-bold">Dashboard</h1>
-    <p>Welcome to Smart Campus Operations Hub</p>
-  </div>
-);
-
-const ResourceCataloguePage = () => (
-  <div className="min-h-screen bg-gray-50 p-8">
-    <h1 className="text-2xl font-bold">Resource Catalogue</h1>
-  </div>
-);
-
-const AdminResourcesPage = () => (
-  <div className="min-h-screen bg-gray-50 p-8">
-    <h1 className="text-2xl font-bold">Manage Resources</h1>
-  </div>
-);
-
-const AdminDashboardPage = () => (
-  <div className="min-h-screen bg-gray-50 p-8">
-    <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-  </div>
-);
-
-// Placeholders for other team members' modules
-const BookingRequestPage = () => <div className="p-8"><h1>Booking Request</h1></div>;
-const MyBookingsPage = () => <div className="p-8"><h1>My Bookings</h1></div>;
-const AdminBookingsPage = () => <div className="p-8"><h1>Admin Bookings</h1></div>;
-const TicketFormPage = () => <div className="p-8"><h1>Ticket Form</h1></div>;
-const MyTicketsPage = () => <div className="p-8"><h1>My Tickets</h1></div>;
-const TicketDetailPage = () => <div className="p-8"><h1>Ticket Detail</h1></div>;
-const AdminTicketsPage = () => <div className="p-8"><h1>Admin Tickets</h1></div>;
-const AssignedTicketsPage = () => <div className="p-8"><h1>Assigned Tickets</h1></div>;
+// Admin pages
+import AdminBookingsPage from './pages/AdminBookingsPage';
+import AdminTicketsPage from './pages/AdminTicketsPage';
+import AdminResourcesPage from './pages/AdminResourcesPage';
+import AssignedTicketsPage from './pages/AssignedTicketsPage';
 
 /**
  * App Component
@@ -58,11 +38,9 @@ const AssignedTicketsPage = () => <div className="p-8"><h1>Assigned Tickets</h1>
  */
 const App = () => {
   return (
-    <AuthProvider>
-      <Router>
-        <div className="min-h-screen bg-gray-50">
-          <Navbar />
-          <Routes>
+    <div className="min-h-screen bg-gray-50">
+      <SimpleNavbar />
+      <Routes>
             {/* Public routes */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
@@ -73,7 +51,7 @@ const App = () => {
               path="/dashboard"
               element={
                 <ProtectedRoute>
-                  <DashboardPage />
+                  <Home />
                 </ProtectedRoute>
               }
             />
@@ -81,7 +59,23 @@ const App = () => {
               path="/resources"
               element={
                 <ProtectedRoute>
-                  <ResourceCataloguePage />
+                  <Resources />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/resources/new"
+              element={
+                <ProtectedRoute roles={['ADMIN']}>
+                  <ResourceForm />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/resources/:id/edit"
+              element={
+                <ProtectedRoute roles={['ADMIN']}>
+                  <ResourceForm />
                 </ProtectedRoute>
               }
             />
@@ -179,7 +173,7 @@ const App = () => {
               path="/admin/dashboard"
               element={
                 <ProtectedRoute roles={['ADMIN']}>
-                  <AdminDashboardPage />
+                  <AdminDashboard />
                 </ProtectedRoute>
               }
             />
@@ -198,9 +192,7 @@ const App = () => {
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
-        </div>
-      </Router>
-    </AuthProvider>
+    </div>
   );
 };
 

@@ -80,14 +80,14 @@ const NotificationsPage = () => {
       case 'BOOKING_APPROVED':
       case 'BOOKING_REJECTED':
       case 'BOOKING_CANCELLED':
-        return { icon: '📅', color: 'text-blue-600', bg: 'bg-blue-100' };
+        return { icon: '📅', color: '#1d4ed8', bgColor: 'rgba(29, 78, 216, 0.10)' };
       case 'TICKET_STATUS_CHANGED':
       case 'TICKET_ASSIGNED':
-        return { icon: '🎫', color: 'text-orange-600', bg: 'bg-orange-100' };
+        return { icon: '🎫', color: '#c2410c', bgColor: 'rgba(194, 65, 12, 0.10)' };
       case 'NEW_COMMENT':
-        return { icon: '💬', color: 'text-purple-600', bg: 'bg-purple-100' };
+        return { icon: '💬', color: '#6d28d9', bgColor: 'rgba(109, 40, 217, 0.10)' };
       default:
-        return { icon: '🔔', color: 'text-gray-600', bg: 'bg-gray-100' };
+        return { icon: '🔔', color: '#475569', bgColor: 'rgba(71, 85, 105, 0.10)' };
     }
   };
 
@@ -115,96 +115,165 @@ const NotificationsPage = () => {
   }, [page]);
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
+      <div
+        className="card"
+        style={{
+          background: 'linear-gradient(135deg, rgba(102,126,234,0.10) 0%, rgba(118,75,162,0.08) 50%, rgba(240,93,253,0.06) 100%)',
+          border: '1px solid rgba(102,126,234,0.18)',
+        }}
+      >
         {/* Header */}
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Notifications</h1>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.2, textTransform: 'uppercase', color: '#667eea', marginBottom: 6 }}>
+              Notifications
+            </div>
+            <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900, color: '#0f172a' }}>Your activity feed</h2>
+          </div>
+
           <button
+            className="btn btn-primary"
             onClick={handleMarkAllAsRead}
-            className="px-4 py-2 text-sm text-blue-600 hover:bg-blue-50 rounded-md border border-blue-200"
+            style={{
+              padding: '10px 14px',
+              borderRadius: 12,
+              whiteSpace: 'nowrap',
+              opacity: notifications.some((n) => !n.read) ? 1 : 0.75,
+            }}
+            disabled={loading}
+            title="Marks all notifications as read"
           >
             Mark all as read
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-4 mb-6 border-b border-gray-200">
-          <button
-            onClick={() => setActiveTab('all')}
-            className={`pb-2 px-1 text-sm font-medium ${
-              activeTab === 'all'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            All
-          </button>
-          <button
-            onClick={() => setActiveTab('unread')}
-            className={`pb-2 px-1 text-sm font-medium ${
-              activeTab === 'unread'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            Unread
-          </button>
+        <div style={{ display: 'flex', gap: 10, marginBottom: 18, borderBottom: '1px solid rgba(15,23,42,0.08)' }}>
+          {[
+            { key: 'all', label: 'All' },
+            { key: 'unread', label: 'Unread' },
+          ].map((t) => {
+            const active = activeTab === t.key;
+            return (
+              <button
+                key={t.key}
+                onClick={() => setActiveTab(t.key)}
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: 12,
+                  border: active ? '1px solid rgba(102,126,234,0.45)' : '1px solid rgba(15,23,42,0.10)',
+                  background: active ? 'rgba(102,126,234,0.14)' : 'rgba(255,255,255,0.70)',
+                  color: active ? '#4f46e5' : '#334155',
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Loading */}
         {loading && (
-          <div className="flex justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '28px 0' }}>
+            <div
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: '50%',
+                border: '5px solid rgba(102,126,234,0.20)',
+                borderTopColor: '#667eea',
+                animation: 'spin 0.9s linear infinite',
+              }}
+            />
           </div>
         )}
 
         {/* Notifications List */}
         {!loading && (
-          <div className="space-y-2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {filteredNotifications.length === 0 ? (
-              <div className="text-center py-12 bg-white rounded-lg shadow">
-                <p className="text-gray-500">No notifications</p>
+              <div style={{ textAlign: 'center', padding: '32px 16px', background: 'rgba(255,255,255,0.75)', borderRadius: 16, border: '1px solid rgba(15,23,42,0.08)' }}>
+                <div style={{ fontSize: 26, marginBottom: 6 }}>🔔</div>
+                <div style={{ fontWeight: 900, color: '#334155', marginBottom: 4 }}>No notifications</div>
+                <div style={{ color: '#64748b', fontSize: 14 }}>You're all caught up.</div>
               </div>
             ) : (
               filteredNotifications.map((notification) => {
-                const { icon, color, bg } = getNotificationIcon(notification.type);
+                const { icon, color, bgColor } = getNotificationIcon(notification.type);
+                const unread = !notification.read;
+
                 return (
                   <div
                     key={notification.id}
                     onClick={() => handleNotificationClick(notification)}
-                    className={`p-4 bg-white rounded-lg shadow hover:shadow-md cursor-pointer transition-shadow ${
-                      !notification.read ? 'border-l-4 border-blue-500' : ''
-                    }`}
+                    style={{
+                      padding: 16,
+                      background: unread ? 'rgba(29, 78, 216, 0.035)' : 'rgba(255,255,255,0.85)',
+                      borderRadius: 16,
+                      border: unread ? '1px solid rgba(29, 78, 216, 0.22)' : '1px solid rgba(15,23,42,0.08)',
+                      boxShadow: unread ? '0 10px 28px rgba(29, 78, 216, 0.07)' : 'none',
+                      cursor: 'pointer',
+                      transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                      e.currentTarget.style.boxShadow = unread ? '0 18px 36px rgba(29, 78, 216, 0.10)' : '0 10px 28px rgba(15,23,42,0.08)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = 'translateY(0)';
+                      e.currentTarget.style.boxShadow = unread ? '0 10px 28px rgba(29, 78, 216, 0.07)' : 'none';
+                    }}
+                    role="button"
                   >
-                    <div className="flex items-start gap-4">
-                      <div className={`w-10 h-10 rounded-full ${bg} flex items-center justify-center flex-shrink-0`}>
-                        <span className="text-lg">{icon}</span>
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                      <div
+                        style={{
+                          width: 44,
+                          height: 44,
+                          borderRadius: 999,
+                          background: bgColor,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          border: `1px solid rgba(255,255,255,0.6)`,
+                        }}
+                      >
+                        <span style={{ fontSize: 20, color }}>{icon}</span>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between">
-                          <h3 className={`text-sm font-medium ${!notification.read ? 'text-gray-900' : 'text-gray-700'}`}>
-                            {notification.title}
-                          </h3>
-                          <span className="text-xs text-gray-500 flex-shrink-0 ml-2">
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                          <div style={{ fontWeight: 950, color: unread ? '#0f172a' : '#334155', fontSize: 14 }}>
+                            {notification.title || 'Notification'}
+                          </div>
+                          <div style={{ color: '#64748b', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}>
                             {formatTimeAgo(notification.createdAt)}
-                          </span>
+                          </div>
                         </div>
-                        <p className="text-sm text-gray-600 mt-1 line-clamp-2">
+
+                        <div style={{ marginTop: 6, color: '#475569', fontSize: 14, lineHeight: 1.4, wordBreak: 'break-word' }}>
                           {notification.message}
-                        </p>
-                        <div className="flex gap-2 mt-2">
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
                           {!notification.read && (
                             <button
                               onClick={(e) => handleMarkAsRead(notification.id, e)}
-                              className="text-xs text-blue-600 hover:text-blue-800"
+                              className="btn btn-secondary"
+                              style={{ padding: '8px 10px', borderRadius: 12, fontSize: 12, borderColor: 'rgba(59, 130, 246, 0.25)' }}
                             >
                               Mark as read
                             </button>
                           )}
                           <button
                             onClick={(e) => handleDelete(notification.id, e)}
-                            className="text-xs text-red-600 hover:text-red-800"
+                            className="btn btn-danger"
+                            style={{ padding: '8px 10px', borderRadius: 12, fontSize: 12 }}
                           >
                             Delete
                           </button>
@@ -220,29 +289,35 @@ const NotificationsPage = () => {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex justify-center items-center mt-6 space-x-2">
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 22 }}>
             <button
               onClick={() => setPage(page - 1)}
               disabled={page === 0}
-              className={`px-3 py-1 rounded ${
-                page === 0
-                  ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
-              }`}
+              className="btn"
+              style={{
+                padding: '10px 14px',
+                borderRadius: 12,
+                background: page === 0 ? '#e5e7eb' : '#007bff',
+                color: page === 0 ? '#6b7280' : 'white',
+                cursor: page === 0 ? 'not-allowed' : 'pointer',
+              }}
             >
               Previous
             </button>
-            <span className="text-sm text-gray-700">
+            <div style={{ fontSize: 14, fontWeight: 900, color: '#334155' }}>
               Page {page + 1} of {totalPages}
-            </span>
+            </div>
             <button
               onClick={() => setPage(page + 1)}
               disabled={page >= totalPages - 1}
-              className={`px-3 py-1 rounded ${
-                page >= totalPages - 1
-                  ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
-              }`}
+              className="btn"
+              style={{
+                padding: '10px 14px',
+                borderRadius: 12,
+                background: page >= totalPages - 1 ? '#e5e7eb' : '#007bff',
+                color: page >= totalPages - 1 ? '#6b7280' : 'white',
+                cursor: page >= totalPages - 1 ? 'not-allowed' : 'pointer',
+              }}
             >
               Next
             </button>
