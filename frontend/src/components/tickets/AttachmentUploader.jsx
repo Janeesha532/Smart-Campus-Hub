@@ -1,25 +1,29 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Upload, X } from 'lucide-react';
 
 const MAX_FILES = 3;
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-/**
- * AttachmentUploader Component - Reusable drag-and-drop upload component.
- * Accepts jpeg, png, webp only. Max 3 files, 5MB each.
- */
 const AttachmentUploader = ({ onFilesChange, initialFiles = [] }) => {
   const [files, setFiles] = useState(initialFiles);
   const [errors, setErrors] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
+  const [previewUrls, setPreviewUrls] = useState([]);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    const urls = files.map((f) => URL.createObjectURL(f));
+    setPreviewUrls(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [files]);
 
   const validateFile = (file) => {
     if (!ALLOWED_TYPES.includes(file.type)) {
-      return 'Only image files (JPEG, PNG, WebP) are accepted';
+      return 'Only JPEG, PNG, or WebP images';
     }
     if (file.size > MAX_FILE_SIZE) {
-      return 'File size must be under 5MB';
+      return 'File must be under 5MB';
     }
     return null;
   };
@@ -29,16 +33,16 @@ const AttachmentUploader = ({ onFilesChange, initialFiles = [] }) => {
     const newErrors = [];
 
     if (files.length + newFiles.length > MAX_FILES) {
-      newErrors.push('Maximum 3 images allowed');
+      newErrors.push(`Maximum ${MAX_FILES} images allowed`);
       setErrors(newErrors);
       return;
     }
 
     const validFiles = [];
     for (const file of newFiles) {
-      const error = validateFile(file);
-      if (error) {
-        newErrors.push(`${file.name}: ${error}`);
+      const err = validateFile(file);
+      if (err) {
+        newErrors.push(`${file.name}: ${err}`);
       } else {
         validFiles.push(file);
       }
@@ -55,7 +59,8 @@ const AttachmentUploader = ({ onFilesChange, initialFiles = [] }) => {
     }
   };
 
-  const removeFile = (index) => {
+  const removeFile = (index, e) => {
+    e?.stopPropagation();
     const updatedFiles = files.filter((_, i) => i !== index);
     setFiles(updatedFiles);
     setErrors([]);
@@ -75,35 +80,46 @@ const AttachmentUploader = ({ onFilesChange, initialFiles = [] }) => {
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
-    const droppedFiles = Array.from(e.dataTransfer.files);
-    addFiles(droppedFiles);
+    addFiles(Array.from(e.dataTransfer.files || []));
   };
 
   const handleFileInput = (e) => {
-    const selectedFiles = Array.from(e.target.files || []);
-    addFiles(selectedFiles);
-    e.target.value = ''; // Reset input
+    addFiles(Array.from(e.target.files || []));
+    e.target.value = '';
   };
 
   const formatFileSize = (bytes) => {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const dropZoneStyle = {
+    border: `2px dashed ${isDragging ? '#6366f1' : '#cbd5e1'}`,
+    borderRadius: '16px',
+    padding: '28px 20px',
+    textAlign: 'center',
+    cursor: 'pointer',
+    background: isDragging ? 'linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%)' : '#fafafa',
+    transition: 'border-color 0.2s ease, background 0.2s ease',
   };
 
   return (
-    <div className="w-full">
-      {/* Drag & Drop Area */}
+    <div style={{ width: '100%' }}>
       <div
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-          isDragging
-            ? 'border-blue-500 bg-blue-50'
-            : 'border-gray-300 hover:border-gray-400 hover:bg-gray-50'
-        }`}
+        style={dropZoneStyle}
       >
         <input
           ref={fileInputRef}
@@ -111,63 +127,108 @@ const AttachmentUploader = ({ onFilesChange, initialFiles = [] }) => {
           multiple
           accept="image/jpeg,image/png,image/webp"
           onChange={handleFileInput}
-          className="hidden"
+          style={{ display: 'none' }}
         />
-        <svg
-          className="mx-auto h-12 w-12 text-gray-400"
-          stroke="currentColor"
-          fill="none"
-          viewBox="0 0 48 48"
+        <div
+          style={{
+            width: '56px',
+            height: '56px',
+            margin: '0 auto 14px',
+            borderRadius: '14px',
+            background: 'linear-gradient(135deg, #eef2ff, #e0e7ff)',
+            border: '1px solid #c7d2fe',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <path
-            d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <p className="mt-2 text-sm text-gray-600">
-          <span className="font-medium text-blue-600">Click to upload</span> or drag and drop
+          <Upload size={26} color="#4f46e5" strokeWidth={2} />
+        </div>
+        <p style={{ margin: 0, fontSize: '0.9375rem', color: '#475569' }}>
+          <span style={{ fontWeight: 700, color: '#4f46e5' }}>Click to upload</span>
+          {' '}or drag images here
         </p>
-        <p className="mt-1 text-xs text-gray-500">
-          JPEG, PNG, WebP up to 5MB (max {MAX_FILES} images)
+        <p style={{ margin: '8px 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+          JPEG, PNG, WebP · up to 5MB each · max {MAX_FILES} files
         </p>
       </div>
 
-      {/* Error Messages */}
       {errors.length > 0 && (
-        <div className="mt-3 space-y-1">
-          {errors.map((error, index) => (
-            <p key={index} className="text-sm text-red-600">
-              {error}
+        <div style={{ marginTop: '12px' }}>
+          {errors.map((err, index) => (
+            <p key={index} style={{ margin: '4px 0', fontSize: '0.8125rem', color: '#dc2626' }}>
+              {err}
             </p>
           ))}
         </div>
       )}
 
-      {/* File Previews */}
       {files.length > 0 && (
-        <div className="mt-4 grid grid-cols-3 gap-4">
+        <div
+          style={{
+            marginTop: '20px',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))',
+            gap: '14px',
+          }}
+        >
           {files.map((file, index) => (
-            <div key={index} className="relative group">
-              <div className="aspect-square rounded-lg overflow-hidden bg-gray-100 border border-gray-200">
-                <img
-                  src={URL.createObjectURL(file)}
-                  alt={file.name}
-                  className="w-full h-full object-cover"
-                />
+            <div key={`${file.name}-${index}`} style={{ position: 'relative' }}>
+              <div
+                style={{
+                  aspectRatio: '1',
+                  borderRadius: '12px',
+                  overflow: 'hidden',
+                  background: '#f1f5f9',
+                  border: '1px solid #e2e8f0',
+                }}
+              >
+                {previewUrls[index] ? (
+                  <img
+                    src={previewUrls[index]}
+                    alt=""
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <div style={{ width: '100%', height: '100%', background: '#e2e8f0' }} />
+                )}
               </div>
               <button
                 type="button"
-                onClick={() => removeFile(index)}
-                className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-xs hover:bg-red-600 shadow-sm"
+                onClick={(e) => removeFile(index, e)}
+                style={{
+                  position: 'absolute',
+                  top: '-6px',
+                  right: '-6px',
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.4)',
+                }}
+                aria-label="Remove image"
               >
-                ×
+                <X size={16} strokeWidth={2.5} />
               </button>
-              <div className="mt-1 text-xs text-gray-600">
-                <p className="truncate">{file.name}</p>
-                <p className="text-gray-400">{formatFileSize(file.size)}</p>
-              </div>
+              <p
+                style={{
+                  margin: '6px 0 0',
+                  fontSize: '10px',
+                  color: '#64748b',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {file.name}
+              </p>
+              <p style={{ margin: 0, fontSize: '10px', color: '#94a3b8' }}>{formatFileSize(file.size)}</p>
             </div>
           ))}
         </div>

@@ -1,6 +1,6 @@
 import apiClient from '../config/axiosConfig';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080/api';
+const API_URL = process.env.REACT_APP_API_URL || '/api';
 
 /**
  * Service for authentication operations.

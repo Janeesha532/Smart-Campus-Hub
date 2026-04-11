@@ -7,6 +7,7 @@ import com.smartcampus.entity.BookingStatus;
 import com.smartcampus.entity.Resource;
 import com.smartcampus.entity.ResourceStatus;
 import com.smartcampus.entity.User;
+import com.smartcampus.exception.BadRequestException;
 import com.smartcampus.exception.BookingNotFoundException;
 import com.smartcampus.exception.ConflictException;
 import com.smartcampus.exception.ForbiddenException;
@@ -16,6 +17,7 @@ import com.smartcampus.repository.BookingRepository;
 import com.smartcampus.repository.ResourceRepository;
 import com.smartcampus.repository.UserRepository;
 import com.smartcampus.service.BookingService;
+import com.smartcampus.service.NotificationService;
 import com.smartcampus.specification.BookingSpecification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -41,16 +43,19 @@ public class BookingServiceImpl implements BookingService {
     private final BookingRepository bookingRepository;
     private final ResourceRepository resourceRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
     private final DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     // Constructor injection as per best practices
     public BookingServiceImpl(BookingRepository bookingRepository,
                                ResourceRepository resourceRepository,
-                               UserRepository userRepository) {
+                               UserRepository userRepository,
+                               NotificationService notificationService) {
         this.bookingRepository = bookingRepository;
         this.resourceRepository = resourceRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -112,9 +117,7 @@ public class BookingServiceImpl implements BookingService {
                 .build();
 
         Booking saved = bookingRepository.save(booking);
-
-        // TODO: Trigger notification to admin
-        // notificationService.notifyAdminNewBooking(saved);
+        notificationService.notifyOnBookingCreated(saved);
 
         return mapToDTO(saved);
     }
@@ -144,8 +147,11 @@ public class BookingServiceImpl implements BookingService {
         booking.setStatus(BookingStatus.APPROVED);
         Booking updated = bookingRepository.save(booking);
 
-        // TODO: Trigger notification to booking owner
-        // notificationService.notifyUserBookingApproved(updated);
+        notificationService.notifyBookingApproved(
+                updated.getId(),
+                updated.getUser().getId(),
+                updated.getResource().getName(),
+                updated.getDate().format(dateFormatter));
 
         return mapToDTO(updated);
     }
@@ -164,8 +170,40 @@ public class BookingServiceImpl implements BookingService {
         booking.setRejectionReason(reason);
         Booking updated = bookingRepository.save(booking);
 
-        // TODO: Trigger notification to booking owner
-        // notificationService.notifyUserBookingRejected(updated, reason);
+        notificationService.notifyBookingRejected(
+                updated.getId(),
+                updated.getUser().getId(),
+                updated.getResource().getName(),
+                updated.getDate().format(dateFormatter),
+                reason);
+
+        return mapToDTO(updated);
+    }
+
+    @Override
+    public BookingResponseDTO addAdminBookingMessage(Long bookingId, String message, Long adminId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException(bookingId));
+
+        BookingStatus status = booking.getStatus();
+        if (status != BookingStatus.PENDING && status != BookingStatus.APPROVED) {
+            throw new BadRequestException("Admin messages are only allowed for pending or approved bookings");
+        }
+
+        String trimmed = message != null ? message.trim() : "";
+        if (trimmed.isEmpty()) {
+            throw new BadRequestException("Message cannot be empty");
+        }
+
+        booking.setAdminMessage(trimmed);
+        Booking updated = bookingRepository.save(booking);
+
+        notificationService.notifyBookingAdminReply(
+                updated.getId(),
+                updated.getUser().getId(),
+                updated.getResource().getName(),
+                updated.getDate().format(dateFormatter),
+                trimmed);
 
         return mapToDTO(updated);
     }
@@ -188,8 +226,11 @@ public class BookingServiceImpl implements BookingService {
         booking.setStatus(BookingStatus.CANCELLED);
         Booking updated = bookingRepository.save(booking);
 
-        // TODO: Trigger notification to admin
-        // notificationService.notifyAdminBookingCancelled(updated);
+        notificationService.notifyBookingCancelled(
+                updated.getId(),
+                updated.getUser().getId(),
+                updated.getResource().getName());
+        notificationService.notifyOnBookingCancelledByUser(updated);
 
         return mapToDTO(updated);
     }
@@ -266,6 +307,7 @@ public class BookingServiceImpl implements BookingService {
                 .expectedAttendees(booking.getExpectedAttendees())
                 .status(booking.getStatus().name())
                 .rejectionReason(booking.getRejectionReason())
+                .adminMessage(booking.getAdminMessage())
                 .createdAt(booking.getCreatedAt())
                 .updatedAt(booking.getUpdatedAt())
                 .build();

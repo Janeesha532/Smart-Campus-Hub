@@ -51,6 +51,7 @@ public class SecurityConfig {
                 .requestMatchers("/oauth2/**", "/login/**").permitAll()
                 .requestMatchers("/api/tickets/attachments/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers("/favicon.ico", "/*.ico", "/favicon.svg").permitAll()
                 // All other endpoints require authentication
                 .anyRequest().authenticated()
             )

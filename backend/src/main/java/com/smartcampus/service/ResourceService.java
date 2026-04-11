@@ -40,7 +40,7 @@ public interface ResourceService {
     ResourceResponseDTO updateResource(Long id, ResourceRequestDTO dto);
 
     /**
-     * Soft-deletes a resource by setting status to OUT_OF_SERVICE.
+     * Deletes the row if it has no bookings; otherwise sets status to UNAVAILABLE (soft hide).
      * Checks for active bookings before deletion.
      * @param id the resource ID to delete
      * @throws com.smartcampus.exception.ResourceNotFoundException if resource not found

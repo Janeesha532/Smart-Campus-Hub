@@ -42,7 +42,8 @@ public class ResourceRequestDTO {
     private String availabilityEnd;
 
     @NotNull(message = "Status is required")
-    @Pattern(regexp = "^(ACTIVE|OUT_OF_SERVICE)$", message = "Status must be ACTIVE or OUT_OF_SERVICE")
+    @Pattern(regexp = "^(ACTIVE|MAINTENANCE|UNAVAILABLE|OUT_OF_SERVICE)$",
+            message = "Status must be ACTIVE, MAINTENANCE, UNAVAILABLE, or OUT_OF_SERVICE (legacy)")
     private String status;
 
     // Room-specific fields

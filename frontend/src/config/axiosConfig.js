@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8081/api';
+// In dev, package.json "proxy" forwards /api to the Spring Boot port (8080).
+const API_URL = process.env.REACT_APP_API_URL || '/api';
 
 /**
  * Configured Axios instance with interceptors for auth and error handling.

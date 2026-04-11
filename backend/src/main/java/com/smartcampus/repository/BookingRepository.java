@@ -70,4 +70,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
      * Used for resource deletion checks.
      */
     long countByResourceIdAndStatusIn(Long resourceId, BookingStatus[] statuses);
+
+    /** Total bookings referencing this resource (any status). Used to decide hard vs soft delete. */
+    @Query("SELECT COUNT(b) FROM Booking b WHERE b.resource.id = :resourceId")
+    long countBookingsForResource(@Param("resourceId") Long resourceId);
 }

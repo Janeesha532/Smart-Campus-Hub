@@ -4,8 +4,9 @@ import bookingService from '../services/bookingService';
 /**
  * Custom hook for managing bookings data with pagination and filtering.
  * Supports two modes: 'my' for user's own bookings, 'admin' for all bookings.
+ * @param {number} refetchIntervalMs - if &gt; 0, silently refetch on this interval (status updates).
  */
-const useBookings = (mode = 'my', initialFilters = {}, initialPage = 0, initialSize = 10) => {
+const useBookings = (mode = 'my', initialFilters = {}, initialPage = 0, initialSize = 10, refetchIntervalMs = 0) => {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -17,31 +18,44 @@ const useBookings = (mode = 'my', initialFilters = {}, initialPage = 0, initialS
   /**
    * Fetches bookings from the API based on mode and current filters.
    */
-  const fetchBookings = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      let data;
-      if (mode === 'admin') {
-        data = await bookingService.getAllBookings(filters, page, initialSize);
-      } else {
-        data = await bookingService.getMyBookings(page, initialSize);
+  const fetchBookings = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
       }
-      setBookings(data.content || []);
-      setTotalPages(data.totalPages || 0);
-      setTotalElements(data.totalElements || 0);
-    } catch (err) {
-      setError(err.message || 'Failed to load bookings');
-      setBookings([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [mode, filters, page, initialSize]);
+      try {
+        let data;
+        if (mode === 'admin') {
+          data = await bookingService.getAllBookings(filters, page, initialSize);
+        } else {
+          data = await bookingService.getMyBookings(page, initialSize);
+        }
+        setBookings(data.content || []);
+        setTotalPages(data.totalPages || 0);
+        setTotalElements(data.totalElements || 0);
+      } catch (err) {
+        if (!silent) {
+          setError(err.message || 'Failed to load bookings');
+          setBookings([]);
+        }
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [mode, filters, page, initialSize]
+  );
 
   // Fetch bookings when dependencies change
   useEffect(() => {
-    fetchBookings();
+    fetchBookings(false);
   }, [fetchBookings]);
+
+  useEffect(() => {
+    if (!refetchIntervalMs || refetchIntervalMs <= 0) return undefined;
+    const id = setInterval(() => fetchBookings(true), refetchIntervalMs);
+    return () => clearInterval(id);
+  }, [refetchIntervalMs, fetchBookings]);
 
   /**
    * Updates filters and resets to first page (admin mode only).
@@ -57,7 +71,7 @@ const useBookings = (mode = 'my', initialFilters = {}, initialPage = 0, initialS
    * Manually refresh the bookings list.
    */
   const refresh = () => {
-    fetchBookings();
+    fetchBookings(false);
   };
 
   /**

@@ -3,6 +3,7 @@ import useBookings from '../hooks/useBookings';
 import BookingStatusBadge from '../components/bookings/BookingStatusBadge';
 import BookingFilters from '../components/bookings/BookingFilters';
 import RejectModal from '../components/bookings/RejectModal';
+import AdminBookingReplyModal from '../components/bookings/AdminBookingReplyModal';
 import bookingService from '../services/bookingService';
 import resourceService from '../services/resourceService';
 
@@ -15,6 +16,7 @@ const AdminBookingsPage = () => {
   const [loadingResources, setLoadingResources] = useState(true);
   const [filters, setFilters] = useState({ status: '', resourceId: '', date: '' });
   const [rejectingBooking, setRejectingBooking] = useState(null);
+  const [replyBooking, setReplyBooking] = useState(null);
   const [processingId, setProcessingId] = useState(null);
   const [actionError, setActionError] = useState(null);
 
@@ -26,7 +28,7 @@ const AdminBookingsPage = () => {
     totalPages,
     setPage,
     refresh,
-  } = useBookings('admin', filters, 0, 10);
+  } = useBookings('admin', filters, 0, 10, 25000);
 
   // Fetch resources for filter dropdown
   useEffect(() => {
@@ -173,6 +175,9 @@ const AdminBookingsPage = () => {
                         Status
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Admin note
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Actions
                       </th>
                     </tr>
@@ -214,9 +219,18 @@ const AdminBookingsPage = () => {
                             </p>
                           )}
                         </td>
+                        <td className="px-6 py-4 text-sm text-gray-600 max-w-xs">
+                          {booking.adminMessage ? (
+                            <p className="text-xs line-clamp-3" title={booking.adminMessage}>
+                              {booking.adminMessage}
+                            </p>
+                          ) : (
+                            <span className="text-gray-400 text-xs">—</span>
+                          )}
+                        </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                           {booking.status === 'PENDING' && (
-                            <div className="flex space-x-2">
+                            <div className="flex flex-wrap gap-2">
                               <button
                                 onClick={() => handleApprove(booking.id)}
                                 disabled={processingId === booking.id}
@@ -235,9 +249,25 @@ const AdminBookingsPage = () => {
                               >
                                 Reject
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => setReplyBooking(booking)}
+                                className="px-3 py-1 rounded text-sm bg-indigo-600 text-white hover:bg-indigo-700"
+                              >
+                                Reply
+                              </button>
                             </div>
                           )}
-                          {booking.status !== 'PENDING' && (
+                          {booking.status === 'APPROVED' && (
+                            <button
+                              type="button"
+                              onClick={() => setReplyBooking(booking)}
+                              className="px-3 py-1 rounded text-sm bg-indigo-600 text-white hover:bg-indigo-700"
+                            >
+                              Reply
+                            </button>
+                          )}
+                          {booking.status !== 'PENDING' && booking.status !== 'APPROVED' && (
                             <span className="text-gray-400 text-sm">—</span>
                           )}
                         </td>
@@ -296,6 +326,14 @@ const AdminBookingsPage = () => {
           isOpen={!!rejectingBooking}
           onClose={handleRejectClose}
           onRejected={handleRejected}
+        />
+      )}
+      {replyBooking && (
+        <AdminBookingReplyModal
+          booking={replyBooking}
+          isOpen={!!replyBooking}
+          onClose={() => setReplyBooking(null)}
+          onSent={refresh}
         />
       )}
     </div>

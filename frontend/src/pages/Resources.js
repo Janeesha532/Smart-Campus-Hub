@@ -178,7 +178,7 @@ const Resources = () => {
           type: 'LAB',
           location: 'Building C, Floor 1',
           capacity: 30,
-          status: 'OUT_OF_SERVICE',
+          status: 'UNAVAILABLE',
           description: 'Specialized physics equipment lab'
         },
         {
@@ -212,7 +212,7 @@ const Resources = () => {
       if (filters.type) params.type = filters.type;
       if (filters.location) params.location = filters.location;
       if (filters.minCapacity) params.minCapacity = filters.minCapacity;
-      // Only show ACTIVE resources by default (deleted ones have OUT_OF_SERVICE)
+      // Only show ACTIVE resources by default (inactive: UNAVAILABLE / MAINTENANCE)
       params.status = filters.status || 'ACTIVE';
       
       const response = await resourceService.getAll(params);
@@ -257,7 +257,7 @@ const Resources = () => {
 
   const handleStatusToggle = async (id, currentStatus) => {
     const resource = resources.find(r => r.id === id);
-    const newStatus = currentStatus === 'ACTIVE' ? 'OUT_OF_SERVICE' : 'ACTIVE';
+    const newStatus = currentStatus === 'ACTIVE' ? 'UNAVAILABLE' : 'ACTIVE';
     const statusText = newStatus === 'ACTIVE' ? 'activated' : 'deactivated';
     try {
       await resourceService.updateStatus(id, newStatus);
@@ -393,7 +393,8 @@ const Resources = () => {
               <select name="status" style={filterInputStyles} value={filters.status} onChange={handleFilterChange}>
                 <option value="">Active Only</option>
                 <option value="ACTIVE">Active</option>
-                <option value="OUT_OF_SERVICE">Out of Service</option>
+                <option value="UNAVAILABLE">Unavailable</option>
+                <option value="MAINTENANCE">Maintenance</option>
                 <option value="ALL">All Status</option>
               </select>
             </div>

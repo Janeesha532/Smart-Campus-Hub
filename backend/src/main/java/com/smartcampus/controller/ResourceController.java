@@ -93,7 +93,7 @@ public class ResourceController {
     }
 
     /**
-     * Updates resource status (ACTIVE/OUT_OF_SERVICE). Admin only.
+     * Updates resource status (ACTIVE / MAINTENANCE / UNAVAILABLE). Admin only.
      */
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasRole('ADMIN')")

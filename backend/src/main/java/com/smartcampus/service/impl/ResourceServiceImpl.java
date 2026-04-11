@@ -6,9 +6,12 @@ import com.smartcampus.dto.ResourceResponseDTO;
 import com.smartcampus.entity.Resource;
 import com.smartcampus.entity.ResourceStatus;
 import com.smartcampus.entity.ResourceType;
+import com.smartcampus.exception.BadRequestException;
 import com.smartcampus.exception.ConflictException;
 import com.smartcampus.exception.ResourceNotFoundException;
+import com.smartcampus.repository.BookingRepository;
 import com.smartcampus.repository.ResourceRepository;
+import com.smartcampus.service.NotificationService;
 import com.smartcampus.service.ResourceService;
 import com.smartcampus.specification.ResourceSpecification;
 import org.springframework.data.domain.Page;
@@ -32,13 +35,33 @@ import java.util.List;
 public class ResourceServiceImpl implements ResourceService {
 
     private final ResourceRepository resourceRepository;
+    private final BookingRepository bookingRepository;
+    private final NotificationService notificationService;
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
     private static final LocalTime EQUIPMENT_DEFAULT_START = LocalTime.of(0, 0);
     private static final LocalTime EQUIPMENT_DEFAULT_END = LocalTime.of(23, 59);
 
-    // Constructor injection as per best practices
-    public ResourceServiceImpl(ResourceRepository resourceRepository) {
+    public ResourceServiceImpl(ResourceRepository resourceRepository,
+                               BookingRepository bookingRepository,
+                               NotificationService notificationService) {
         this.resourceRepository = resourceRepository;
+        this.bookingRepository = bookingRepository;
+        this.notificationService = notificationService;
+    }
+
+    private static ResourceStatus parseStatus(String status) {
+        if (status == null || status.isBlank()) {
+            throw new BadRequestException("Status is required");
+        }
+        String normalized = status.trim().toUpperCase();
+        if ("OUT_OF_SERVICE".equals(normalized)) {
+            normalized = "UNAVAILABLE";
+        }
+        try {
+            return ResourceStatus.valueOf(normalized);
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Invalid status: " + status);
+        }
     }
 
     @Override
@@ -47,6 +70,7 @@ public class ResourceServiceImpl implements ResourceService {
         
         // Only validate times for room types (not equipment)
         if (!isEquipment) {
+            requireRoomAvailabilityTimes(dto);
             validateTimeRange(dto.getAvailabilityStart(), dto.getAvailabilityEnd());
         }
 
@@ -64,7 +88,7 @@ public class ResourceServiceImpl implements ResourceService {
                 .location(dto.getLocation())
                 .availabilityStart(availabilityStart)
                 .availabilityEnd(availabilityEnd)
-                .status(ResourceStatus.valueOf(dto.getStatus().toUpperCase()))
+                .status(parseStatus(dto.getStatus()))
                 // Room fields
                 .building(dto.getBuilding())
                 .floor(dto.getFloor())
@@ -79,6 +103,7 @@ public class ResourceServiceImpl implements ResourceService {
                 .build();
 
         Resource saved = resourceRepository.save(resource);
+        notificationService.notifyOnResourceCatalogChanged("A new resource was added", saved);
         return mapToDTO(saved);
     }
 
@@ -117,6 +142,7 @@ public class ResourceServiceImpl implements ResourceService {
         
         // Only validate times for room types (not equipment)
         if (!isEquipment) {
+            requireRoomAvailabilityTimes(dto);
             validateTimeRange(dto.getAvailabilityStart(), dto.getAvailabilityEnd());
         }
 
@@ -133,7 +159,7 @@ public class ResourceServiceImpl implements ResourceService {
         existing.setLocation(dto.getLocation());
         existing.setAvailabilityStart(availabilityStart);
         existing.setAvailabilityEnd(availabilityEnd);
-        existing.setStatus(ResourceStatus.valueOf(dto.getStatus().toUpperCase()));
+        existing.setStatus(parseStatus(dto.getStatus()));
         // Room fields
         existing.setBuilding(dto.getBuilding());
         existing.setFloor(dto.getFloor());
@@ -147,6 +173,7 @@ public class ResourceServiceImpl implements ResourceService {
         existing.setModel(dto.getModel());
 
         Resource updated = resourceRepository.save(existing);
+        notificationService.notifyOnResourceCatalogChanged("A resource was updated", updated);
         return mapToDTO(updated);
     }
 
@@ -155,12 +182,16 @@ public class ResourceServiceImpl implements ResourceService {
         Resource resource = resourceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(id));
 
-        // TODO: Check for active bookings before deletion
-        // For now, implementing soft delete by setting status to OUT_OF_SERVICE
-        // In production, query the BookingRepository for PENDING or APPROVED bookings
-
-        resource.setStatus(ResourceStatus.OUT_OF_SERVICE);
-        resourceRepository.save(resource);
+        long bookingCount = bookingRepository.countBookingsForResource(id);
+        if (bookingCount > 0) {
+            resource.setStatus(ResourceStatus.UNAVAILABLE);
+            Resource saved = resourceRepository.save(resource);
+            notificationService.notifyOnResourceCatalogChanged(
+                    "A resource was marked unavailable (existing bookings)", saved);
+            return;
+        }
+        notificationService.notifyOnResourceCatalogChanged("A resource was removed from the catalogue", resource);
+        resourceRepository.deleteById(id);
     }
 
     @Override
@@ -224,6 +255,13 @@ public class ResourceServiceImpl implements ResourceService {
      * Validates that availability end time is after start time.
      * @throws ConflictException if end time is before or equal to start time
      */
+    private void requireRoomAvailabilityTimes(ResourceRequestDTO dto) {
+        if (dto.getAvailabilityStart() == null || dto.getAvailabilityStart().isBlank()
+                || dto.getAvailabilityEnd() == null || dto.getAvailabilityEnd().isBlank()) {
+            throw new BadRequestException("Availability start and end are required for room types");
+        }
+    }
+
     private void validateTimeRange(String start, String end) {
         LocalTime startTime = LocalTime.parse(start, timeFormatter);
         LocalTime endTime = LocalTime.parse(end, timeFormatter);

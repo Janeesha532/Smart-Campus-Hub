@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 
 /**
  * StatusToggle Component
- * A reusable toggle switch for changing resource status between ACTIVE and OUT_OF_SERVICE.
+ * A reusable toggle switch for changing resource status between ACTIVE and UNAVAILABLE.
  */
 const StatusToggle = ({ isActive, onToggle, disabled = false }) => {
   const [isLoading, setIsLoading] = useState(false);

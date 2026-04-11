@@ -1,43 +1,34 @@
 import React from 'react';
 
-/**
- * PriorityBadge Component - Reusable colored badge for ticket priority.
- */
+const BASE = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '3px 8px',
+  borderRadius: '8px',
+  fontSize: '10px',
+  fontWeight: 700,
+  letterSpacing: '0.04em',
+  textTransform: 'uppercase',
+};
+
+const SCHEMES = {
+  LOW: { background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0' },
+  MEDIUM: { background: '#dbeafe', color: '#1d4ed8', border: '1px solid #93c5fd' },
+  HIGH: { background: '#ffedd5', color: '#c2410c', border: '1px solid #fdba74' },
+  CRITICAL: { background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5' },
+};
+
+const LABELS = { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', CRITICAL: 'Critical' };
+
 const PriorityBadge = ({ priority }) => {
-  const priorityStyles = {
-    LOW: {
-      bg: 'bg-gray-100',
-      text: 'text-gray-700',
-      label: 'Low',
-    },
-    MEDIUM: {
-      bg: 'bg-blue-100',
-      text: 'text-blue-700',
-      label: 'Medium',
-    },
-    HIGH: {
-      bg: 'bg-orange-100',
-      text: 'text-orange-700',
-      label: 'High',
-    },
-    CRITICAL: {
-      bg: 'bg-red-100',
-      text: 'text-red-700',
-      label: 'Critical',
-    },
+  const scheme = SCHEMES[priority] || {
+    background: '#f1f5f9',
+    color: '#475569',
+    border: '1px solid #e2e8f0',
   };
+  const label = LABELS[priority] || priority;
 
-  const style = priorityStyles[priority] || {
-    bg: 'bg-gray-100',
-    text: 'text-gray-700',
-    label: priority,
-  };
-
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${style.bg} ${style.text}`}>
-      {style.label}
-    </span>
-  );
+  return <span style={{ ...BASE, ...scheme }}>{label}</span>;
 };
 
 export default PriorityBadge;

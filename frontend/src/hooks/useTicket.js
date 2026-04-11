@@ -3,8 +3,11 @@ import ticketService from '../services/ticketService';
 
 /**
  * Custom hook for managing a single ticket with its comments.
+ * @param {string|number} ticketId
+ * @param {{ pollMs?: number }} options - if pollMs &gt; 0, refresh ticket & comments on interval.
  */
-const useTicket = (ticketId) => {
+const useTicket = (ticketId, options = {}) => {
+  const pollMs = options.pollMs ?? 0;
   const [ticket, setTicket] = useState(null);
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -13,20 +16,25 @@ const useTicket = (ticketId) => {
   /**
    * Fetches the ticket details.
    */
-  const refreshTicket = useCallback(async () => {
-    if (!ticketId) return;
-    
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await ticketService.getTicketById(ticketId);
-      setTicket(data);
-    } catch (err) {
-      setError(err.message || 'Failed to load ticket');
-    } finally {
-      setLoading(false);
-    }
-  }, [ticketId]);
+  const refreshTicket = useCallback(
+    async (silent = false) => {
+      if (!ticketId) return;
+
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const data = await ticketService.getTicketById(ticketId);
+        setTicket(data);
+      } catch (err) {
+        if (!silent) setError(err.message || 'Failed to load ticket');
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [ticketId]
+  );
 
   /**
    * Fetches comments for the ticket.
@@ -45,9 +53,18 @@ const useTicket = (ticketId) => {
 
   // Initial load
   useEffect(() => {
-    refreshTicket();
+    refreshTicket(false);
     refreshComments();
   }, [refreshTicket, refreshComments]);
+
+  useEffect(() => {
+    if (!pollMs || pollMs <= 0) return undefined;
+    const id = setInterval(() => {
+      refreshTicket(true);
+      refreshComments();
+    }, pollMs);
+    return () => clearInterval(id);
+  }, [pollMs, refreshTicket, refreshComments]);
 
   return {
     ticket,

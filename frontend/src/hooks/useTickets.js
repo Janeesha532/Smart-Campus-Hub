@@ -4,8 +4,9 @@ import ticketService from '../services/ticketService';
 /**
  * Custom hook for managing tickets list with pagination and filtering.
  * Supports multiple modes: 'my', 'assigned', 'admin'.
+ * @param {number} refetchIntervalMs - if &gt; 0, silently refetch on this interval.
  */
-const useTickets = (mode = 'my', initialFilters = {}, initialPage = 0, initialSize = 10) => {
+const useTickets = (mode = 'my', initialFilters = {}, initialPage = 0, initialSize = 10, refetchIntervalMs = 0) => {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -17,38 +18,51 @@ const useTickets = (mode = 'my', initialFilters = {}, initialPage = 0, initialSi
   /**
    * Fetches tickets from the API based on mode and current filters.
    */
-  const fetchTickets = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      let data;
-      switch (mode) {
-        case 'admin':
-          data = await ticketService.getAllTickets(filters, page, initialSize);
-          break;
-        case 'assigned':
-          data = await ticketService.getAssignedTickets(page, initialSize);
-          break;
-        case 'my':
-        default:
-          data = await ticketService.getMyTickets(page, initialSize);
-          break;
+  const fetchTickets = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
       }
-      setTickets(data.content || []);
-      setTotalPages(data.totalPages || 0);
-      setTotalElements(data.totalElements || 0);
-    } catch (err) {
-      setError(err.message || 'Failed to load tickets');
-      setTickets([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [mode, filters, page, initialSize]);
+      try {
+        let data;
+        switch (mode) {
+          case 'admin':
+            data = await ticketService.getAllTickets(filters, page, initialSize);
+            break;
+          case 'assigned':
+            data = await ticketService.getAssignedTickets(page, initialSize);
+            break;
+          case 'my':
+          default:
+            data = await ticketService.getMyTickets(page, initialSize);
+            break;
+        }
+        setTickets(data.content || []);
+        setTotalPages(data.totalPages || 0);
+        setTotalElements(data.totalElements || 0);
+      } catch (err) {
+        if (!silent) {
+          setError(err.response?.data?.message || err.message || 'Failed to load tickets');
+          setTickets([]);
+        }
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [mode, filters, page, initialSize]
+  );
 
   // Fetch tickets when dependencies change
   useEffect(() => {
-    fetchTickets();
+    fetchTickets(false);
   }, [fetchTickets]);
+
+  useEffect(() => {
+    if (!refetchIntervalMs || refetchIntervalMs <= 0) return undefined;
+    const id = setInterval(() => fetchTickets(true), refetchIntervalMs);
+    return () => clearInterval(id);
+  }, [refetchIntervalMs, fetchTickets]);
 
   /**
    * Updates filters and resets to first page (admin mode only).
@@ -64,7 +78,7 @@ const useTickets = (mode = 'my', initialFilters = {}, initialPage = 0, initialSi
    * Manually refresh the tickets list.
    */
   const refresh = () => {
-    fetchTickets();
+    fetchTickets(false);
   };
 
   /**

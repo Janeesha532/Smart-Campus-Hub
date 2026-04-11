@@ -31,7 +31,7 @@ const AdminTicketsPage = () => {
     totalElements,
     setPage,
     refresh,
-  } = useTickets('admin', filters, 0, 10);
+  } = useTickets('admin', filters, 0, 10, 25000);
 
   const formatDate = (dateString) => {
     if (!dateString) return '';

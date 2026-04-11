@@ -68,7 +68,11 @@ public class ResourceSpecification {
                 return null;
             }
             try {
-                ResourceStatus resourceStatus = ResourceStatus.valueOf(status.toUpperCase());
+                String normalized = status.toUpperCase();
+                if ("OUT_OF_SERVICE".equals(normalized)) {
+                    normalized = "UNAVAILABLE";
+                }
+                ResourceStatus resourceStatus = ResourceStatus.valueOf(normalized);
                 return criteriaBuilder.equal(root.get("status"), resourceStatus);
             } catch (IllegalArgumentException e) {
                 return null;

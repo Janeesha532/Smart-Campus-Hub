@@ -86,7 +86,8 @@ const ResourceFilters = ({ onFilterChange, currentFilters }) => {
           >
             <option value="">All</option>
             <option value="ACTIVE">Active Only</option>
-            <option value="OUT_OF_SERVICE">Out of Service</option>
+            <option value="UNAVAILABLE">Unavailable</option>
+            <option value="MAINTENANCE">Maintenance</option>
           </select>
         </div>
 

@@ -1,48 +1,41 @@
 import React from 'react';
 
-/**
- * TicketStatusBadge Component - Reusable colored badge for ticket status.
- */
+const BASE = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '4px 10px',
+  borderRadius: '9999px',
+  fontSize: '11px',
+  fontWeight: 600,
+  letterSpacing: '0.02em',
+  textTransform: 'uppercase',
+};
+
+const SCHEMES = {
+  OPEN: { background: '#dbeafe', color: '#1e40af', border: '1px solid #93c5fd' },
+  IN_PROGRESS: { background: '#fef9c3', color: '#854d0e', border: '1px solid #fde047' },
+  RESOLVED: { background: '#dcfce7', color: '#166534', border: '1px solid #86efac' },
+  CLOSED: { background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0' },
+  REJECTED: { background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5' },
+};
+
+const LABELS = {
+  OPEN: 'Open',
+  IN_PROGRESS: 'In progress',
+  RESOLVED: 'Resolved',
+  CLOSED: 'Closed',
+  REJECTED: 'Rejected',
+};
+
 const TicketStatusBadge = ({ status }) => {
-  const statusStyles = {
-    OPEN: {
-      bg: 'bg-blue-100',
-      text: 'text-blue-800',
-      label: 'Open',
-    },
-    IN_PROGRESS: {
-      bg: 'bg-yellow-100',
-      text: 'text-yellow-800',
-      label: 'In Progress',
-    },
-    RESOLVED: {
-      bg: 'bg-green-100',
-      text: 'text-green-800',
-      label: 'Resolved',
-    },
-    CLOSED: {
-      bg: 'bg-gray-100',
-      text: 'text-gray-800',
-      label: 'Closed',
-    },
-    REJECTED: {
-      bg: 'bg-red-100',
-      text: 'text-red-800',
-      label: 'Rejected',
-    },
+  const scheme = SCHEMES[status] || {
+    background: '#f1f5f9',
+    color: '#475569',
+    border: '1px solid #e2e8f0',
   };
+  const label = LABELS[status] || status?.replace(/_/g, ' ') || '—';
 
-  const style = statusStyles[status] || {
-    bg: 'bg-gray-100',
-    text: 'text-gray-800',
-    label: status,
-  };
-
-  return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${style.bg} ${style.text}`}>
-      {style.label}
-    </span>
-  );
+  return <span style={{ ...BASE, ...scheme }}>{label}</span>;
 };
 
 export default TicketStatusBadge;

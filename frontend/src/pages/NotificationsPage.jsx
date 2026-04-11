@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import notificationService from '../services/notificationService';
-import { useAuth } from '../context/AuthContext';
 
 /**
  * NotificationsPage Component
@@ -9,25 +8,27 @@ import { useAuth } from '../context/AuthContext';
  */
 const NotificationsPage = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('all'); // 'all' or 'unread'
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
 
-  const fetchNotifications = async () => {
-    setLoading(true);
-    try {
-      const data = await notificationService.getNotifications(page, 20);
-      setNotifications(data.content || []);
-      setTotalPages(data.totalPages || 0);
-    } catch (error) {
-      console.error('Failed to fetch notifications:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchNotifications = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const data = await notificationService.getNotifications(page, 20);
+        setNotifications(data.content || []);
+        setTotalPages(data.totalPages || 0);
+      } catch (error) {
+        console.error('Failed to fetch notifications:', error);
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [page]
+  );
 
   const handleMarkAsRead = async (id, e) => {
     e.stopPropagation();
@@ -72,6 +73,10 @@ const NotificationsPage = () => {
       navigate('/bookings/my');
     } else if (notification.referenceType === 'TICKET' && notification.referenceId) {
       navigate(`/tickets/${notification.referenceId}`);
+    } else if (notification.referenceType === 'RESOURCE') {
+      navigate('/resources');
+    } else if (notification.referenceType === 'PROFILE') {
+      navigate('/profile');
     }
   };
 
@@ -80,12 +85,25 @@ const NotificationsPage = () => {
       case 'BOOKING_APPROVED':
       case 'BOOKING_REJECTED':
       case 'BOOKING_CANCELLED':
+      case 'BOOKING_SUBMITTED':
+      case 'ADMIN_NEW_BOOKING':
+      case 'ADMIN_BOOKING_CANCELLED':
+      case 'BOOKING_ADMIN_REPLY':
         return { icon: '📅', color: '#1d4ed8', bgColor: 'rgba(29, 78, 216, 0.10)' };
       case 'TICKET_STATUS_CHANGED':
       case 'TICKET_ASSIGNED':
+      case 'TICKET_ASSIGNMENT_UPDATE':
+      case 'TICKET_SUBMITTED':
+      case 'ADMIN_NEW_TICKET':
+      case 'TICKET_DELETED':
         return { icon: '🎫', color: '#c2410c', bgColor: 'rgba(194, 65, 12, 0.10)' };
       case 'NEW_COMMENT':
         return { icon: '💬', color: '#6d28d9', bgColor: 'rgba(109, 40, 217, 0.10)' };
+      case 'RESOURCE_CATALOG_CHANGED':
+        return { icon: '🏛️', color: '#0d9488', bgColor: 'rgba(13, 148, 136, 0.10)' };
+      case 'PROFILE_UPDATED':
+      case 'ACCOUNT_UPDATED':
+        return { icon: '👤', color: '#7c3aed', bgColor: 'rgba(124, 58, 237, 0.10)' };
       default:
         return { icon: '🔔', color: '#475569', bgColor: 'rgba(71, 85, 105, 0.10)' };
     }
@@ -111,8 +129,13 @@ const NotificationsPage = () => {
     : notifications;
 
   useEffect(() => {
-    fetchNotifications();
-  }, [page]);
+    fetchNotifications(false);
+  }, [fetchNotifications]);
+
+  useEffect(() => {
+    const id = setInterval(() => fetchNotifications(true), 20000);
+    return () => clearInterval(id);
+  }, [fetchNotifications]);
 
   return (
     <div className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>

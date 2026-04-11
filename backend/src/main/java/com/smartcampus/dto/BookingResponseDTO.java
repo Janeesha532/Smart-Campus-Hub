@@ -31,6 +31,8 @@ public class BookingResponseDTO {
     private Integer expectedAttendees;
     private String status;
     private String rejectionReason;
+    /** Latest admin note to the user (optional). */
+    private String adminMessage;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

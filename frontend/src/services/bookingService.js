@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8081/api';
+const API_URL = process.env.REACT_APP_API_URL || '/api';
 
 /**
  * Gets the JWT token from localStorage.
@@ -124,6 +124,31 @@ const bookingService = {
         window.location.href = '/login';
       }
       throw new Error(error.response?.data?.message || 'Failed to reject booking');
+    }
+  },
+
+  /**
+   * Admin message to the booking requester (pending or approved). Notifies the user.
+   */
+  addAdminBookingMessage: async (id, message) => {
+    try {
+      const response = await axios.patch(
+        `${API_URL}/bookings/${id}/admin-message`,
+        { message },
+        {
+          headers: {
+            ...getAuthHeader(),
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+      return response.data;
+    } catch (error) {
+      if (error.response?.status === 401) {
+        localStorage.removeItem('token');
+        window.location.href = '/login';
+      }
+      throw new Error(error.response?.data?.message || 'Failed to send message');
     }
   },
 

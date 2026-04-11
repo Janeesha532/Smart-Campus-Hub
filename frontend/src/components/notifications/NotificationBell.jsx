@@ -35,6 +35,7 @@ const NotificationBell = () => {
       case 'BOOKING_APPROVED':
       case 'BOOKING_REJECTED':
       case 'BOOKING_CANCELLED':
+      case 'BOOKING_ADMIN_REPLY':
         return { icon: '📅', color: 'text-blue-600' };
       case 'TICKET_STATUS_CHANGED':
       case 'TICKET_ASSIGNED':

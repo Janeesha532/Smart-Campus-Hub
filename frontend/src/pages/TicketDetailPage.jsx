@@ -18,7 +18,7 @@ const TicketDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { ticket, comments, loading, error, refreshTicket, refreshComments } = useTicket(id);
+  const { ticket, comments, loading, error, refreshTicket, refreshComments } = useTicket(id, { pollMs: 20000 });
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isDeletingAttachment, setIsDeletingAttachment] = useState(null);
   const [lightboxImage, setLightboxImage] = useState(null);

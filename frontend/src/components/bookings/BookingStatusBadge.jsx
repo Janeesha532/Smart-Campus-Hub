@@ -1,43 +1,41 @@
 import React from 'react';
 
-/**
- * BookingStatusBadge Component - Reusable colored badge for booking status.
- * Returns a styled pill based on the status value.
- */
-const BookingStatusBadge = ({ status }) => {
-  // Define color schemes for each status
-  const statusStyles = {
-    PENDING: {
-      bg: 'bg-yellow-100',
-      text: 'text-yellow-800',
-      label: 'Pending',
-    },
-    APPROVED: {
-      bg: 'bg-green-100',
-      text: 'text-green-800',
-      label: 'Approved',
-    },
-    REJECTED: {
-      bg: 'bg-red-100',
-      text: 'text-red-800',
-      label: 'Rejected',
-    },
-    CANCELLED: {
-      bg: 'bg-gray-100',
-      text: 'text-gray-800',
-      label: 'Cancelled',
-    },
-  };
+const BADGE_BASE = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '4px 10px',
+  borderRadius: '9999px',
+  fontSize: '11px',
+  fontWeight: 600,
+  letterSpacing: '0.02em',
+  textTransform: 'uppercase',
+};
 
-  const style = statusStyles[status] || {
-    bg: 'bg-gray-100',
-    text: 'text-gray-800',
-    label: status,
+const SCHEMES = {
+  PENDING: { background: '#fef9c3', color: '#854d0e', border: '1px solid #fde047' },
+  APPROVED: { background: '#dcfce7', color: '#166534', border: '1px solid #86efac' },
+  REJECTED: { background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5' },
+  CANCELLED: { background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0' },
+};
+
+const LABELS = {
+  PENDING: 'Pending',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+};
+
+const BookingStatusBadge = ({ status }) => {
+  const scheme = SCHEMES[status] || {
+    background: '#f1f5f9',
+    color: '#475569',
+    border: '1px solid #e2e8f0',
   };
+  const label = LABELS[status] || status;
 
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${style.bg} ${style.text}`}>
-      {style.label}
+    <span style={{ ...BADGE_BASE, ...scheme }}>
+      {label}
     </span>
   );
 };

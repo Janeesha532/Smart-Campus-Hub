@@ -23,6 +23,7 @@ import com.smartcampus.repository.ResourceRepository;
 import com.smartcampus.repository.TicketAttachmentRepository;
 import com.smartcampus.repository.TicketRepository;
 import com.smartcampus.repository.UserRepository;
+import com.smartcampus.service.NotificationService;
 import com.smartcampus.service.TicketService;
 import com.smartcampus.specification.TicketSpecification;
 import org.springframework.data.domain.Page;
@@ -49,6 +50,7 @@ public class TicketServiceImpl implements TicketService {
     private final ResourceRepository resourceRepository;
     private final TicketAttachmentRepository attachmentRepository;
     private final CommentRepository commentRepository;
+    private final NotificationService notificationService;
 
     // Valid status transitions based on role
     private static final Set<TicketStatus> ADMIN_TRANSITIONS = Set.of(
@@ -62,12 +64,14 @@ public class TicketServiceImpl implements TicketService {
                               UserRepository userRepository,
                               ResourceRepository resourceRepository,
                               TicketAttachmentRepository attachmentRepository,
-                              CommentRepository commentRepository) {
+                              CommentRepository commentRepository,
+                              NotificationService notificationService) {
         this.ticketRepository = ticketRepository;
         this.userRepository = userRepository;
         this.resourceRepository = resourceRepository;
         this.attachmentRepository = attachmentRepository;
         this.commentRepository = commentRepository;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -95,9 +99,7 @@ public class TicketServiceImpl implements TicketService {
                 .build();
 
         Ticket saved = ticketRepository.save(ticket);
-
-        // TODO: Trigger notification to admins
-        // notificationService.notifyAdminNewTicket(saved);
+        notificationService.notifyOnTicketCreated(saved);
 
         return mapToDTO(saved);
     }
@@ -200,11 +202,21 @@ public class TicketServiceImpl implements TicketService {
             ticket.setResolutionNotes(dto.getResolutionNotes());
         }
 
+        if (currentStatus == newStatus) {
+            return mapToDTO(ticket);
+        }
+
         ticket.setStatus(newStatus);
         Ticket updated = ticketRepository.save(ticket);
 
-        // TODO: Trigger notification to ticket reporter
-        // notificationService.notifyUserStatusChange(updated);
+        String detail = null;
+        if (newStatus == TicketStatus.REJECTED && dto.getReason() != null && !dto.getReason().isBlank()) {
+            detail = "Reason: " + dto.getReason();
+        } else if ((newStatus == TicketStatus.RESOLVED || newStatus == TicketStatus.CLOSED)
+                && dto.getResolutionNotes() != null && !dto.getResolutionNotes().isBlank()) {
+            detail = "Notes: " + dto.getResolutionNotes();
+        }
+        notificationService.notifyOnTicketStatusChanged(updated, detail);
 
         return mapToDTO(updated);
     }
@@ -287,9 +299,7 @@ public class TicketServiceImpl implements TicketService {
         }
 
         Ticket updated = ticketRepository.save(ticket);
-
-        // TODO: Trigger notification to assigned technician
-        // notificationService.notifyTechnicianAssigned(updated);
+        notificationService.notifyOnTicketAssigned(updated, technician);
 
         return mapToDTO(updated);
     }
@@ -317,6 +327,7 @@ public class TicketServiceImpl implements TicketService {
             deleteAttachmentFile(attachment.getStoredFileName());
         }
 
+        notificationService.notifyOnTicketDeleted(ticket, isAdmin);
         ticketRepository.delete(ticket);
     }
 

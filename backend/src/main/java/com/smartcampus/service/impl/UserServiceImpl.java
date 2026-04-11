@@ -9,6 +9,7 @@ import com.smartcampus.entity.UserRole;
 import com.smartcampus.exception.BadRequestException;
 import com.smartcampus.exception.UserNotFoundException;
 import com.smartcampus.repository.UserRepository;
+import com.smartcampus.service.NotificationService;
 import com.smartcampus.service.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -27,9 +28,11 @@ import java.util.Optional;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
-    public UserServiceImpl(UserRepository userRepository) {
+    public UserServiceImpl(UserRepository userRepository, NotificationService notificationService) {
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -110,6 +113,7 @@ public class UserServiceImpl implements UserService {
 
         user.setRole(newRole);
         User updated = userRepository.save(user);
+        notificationService.notifyOnUserRoleChanged(updated);
         return mapToDTO(updated);
     }
 
@@ -125,6 +129,7 @@ public class UserServiceImpl implements UserService {
 
         user.setEnabled(dto.getEnabled());
         User updated = userRepository.save(user);
+        notificationService.notifyOnUserEnabledChanged(updated);
         return mapToDTO(updated);
     }
 
@@ -135,6 +140,7 @@ public class UserServiceImpl implements UserService {
 
         user.setName(dto.getName());
         User updated = userRepository.save(user);
+        notificationService.notifyOnProfileUpdated(updated);
         return mapToDTO(updated);
     }
 
@@ -161,6 +167,7 @@ public class UserServiceImpl implements UserService {
         // Soft delete by disabling
         user.setEnabled(false);
         userRepository.save(user);
+        notificationService.notifyOnUserSoftDeleted(user);
     }
 
     /**

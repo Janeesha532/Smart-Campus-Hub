@@ -1,19 +1,21 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Calendar, ChevronRight, MapPin, User } from 'lucide-react';
 import TicketStatusBadge from './StatusBadge';
 import PriorityBadge from './PriorityBadge';
 import CategoryBadge from './CategoryBadge';
 
-/**
- * TicketCard Component - Displays a single ticket summary.
- * Used in MyTicketsPage and AdminTicketsPage.
- */
+const ACCENT = {
+  OPEN: '#3b82f6',
+  IN_PROGRESS: '#eab308',
+  RESOLVED: '#22c55e',
+  CLOSED: '#64748b',
+  REJECTED: '#ef4444',
+};
+
 const TicketCard = ({ ticket }) => {
   const navigate = useNavigate();
-
-  const handleClick = () => {
-    navigate(`/tickets/${ticket.id}`);
-  };
+  const accent = ACCENT[ticket.status] || '#6366f1';
 
   const formatDate = (dateString) => {
     if (!dateString) return '';
@@ -25,60 +27,193 @@ const TicketCard = ({ ticket }) => {
     });
   };
 
+  const handleActivate = () => {
+    navigate(`/tickets/${ticket.id}`);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleActivate();
+    }
+  };
+
   return (
     <div
-      onClick={handleClick}
-      className="bg-white rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer border border-gray-200 overflow-hidden"
+      role="button"
+      tabIndex={0}
+      onClick={handleActivate}
+      onKeyDown={handleKeyDown}
+      style={{
+        position: 'relative',
+        background: '#ffffff',
+        borderRadius: '16px',
+        border: '1px solid rgba(226, 232, 240, 0.95)',
+        boxShadow: '0 4px 24px rgba(15, 23, 42, 0.06)',
+        overflow: 'hidden',
+        cursor: 'pointer',
+        textAlign: 'left',
+        transition: 'box-shadow 0.2s ease, transform 0.2s ease',
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.boxShadow = '0 12px 40px rgba(15, 23, 42, 0.1)';
+        e.currentTarget.style.transform = 'translateY(-2px)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.boxShadow = '0 4px 24px rgba(15, 23, 42, 0.06)';
+        e.currentTarget.style.transform = 'translateY(0)';
+      }}
     >
-      <div className="p-5">
-        {/* Header with title and status */}
-        <div className="flex justify-between items-start mb-3">
-          <h3 className="text-lg font-semibold text-gray-900 line-clamp-1">{ticket.title}</h3>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: '4px',
+          background: accent,
+          borderRadius: '16px 0 0 16px',
+        }}
+      />
+      <div style={{ padding: '22px 22px 22px 26px' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: '12px',
+            marginBottom: '12px',
+          }}
+        >
+          <h3
+            style={{
+              margin: 0,
+              fontSize: '1.0625rem',
+              fontWeight: 700,
+              color: '#0f172a',
+              letterSpacing: '-0.02em',
+              lineHeight: 1.35,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              flex: 1,
+            }}
+          >
+            {ticket.title}
+          </h3>
           <TicketStatusBadge status={ticket.status} />
         </div>
 
-        {/* Badges row */}
-        <div className="flex gap-2 mb-3">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
           <CategoryBadge category={ticket.category} />
           <PriorityBadge priority={ticket.priority} />
         </div>
 
-        {/* Description preview */}
-        <p className="text-sm text-gray-600 mb-3 line-clamp-2">{ticket.description}</p>
+        <p
+          style={{
+            margin: '0 0 14px',
+            fontSize: '0.875rem',
+            lineHeight: 1.55,
+            color: '#64748b',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {ticket.description}
+        </p>
 
-        {/* Location */}
-        <div className="flex items-center text-sm text-gray-500 mb-3">
-          <svg className="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-          <span className="truncate">{ticket.location}</span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '8px',
+            marginBottom: '14px',
+            fontSize: '0.875rem',
+            color: '#64748b',
+          }}
+        >
+          <MapPin size={16} color="#94a3b8" style={{ flexShrink: 0, marginTop: '2px' }} />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{ticket.location}</span>
         </div>
 
-        {/* Footer with metadata */}
-        <div className="flex justify-between items-center text-xs text-gray-500 pt-3 border-t border-gray-100">
-          <div className="flex items-center">
-            <span>Reported by: {ticket.reportedByName}</span>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+            paddingTop: '14px',
+            borderTop: '1px solid #f1f5f9',
+            fontSize: '0.75rem',
+            color: '#94a3b8',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <User size={14} color="#94a3b8" />
+            <span>{ticket.reportedByName || 'You'}</span>
           </div>
-          <div className="flex items-center">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Calendar size={14} color="#94a3b8" />
             <span>{formatDate(ticket.createdAt)}</span>
           </div>
         </div>
 
-        {/* Assigned to (if assigned) */}
         {ticket.assignedToName && (
-          <div className="mt-2 text-xs text-blue-600">
-            Assigned to: {ticket.assignedToName}
+          <div
+            style={{
+              marginTop: '12px',
+              padding: '8px 12px',
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              color: '#4f46e5',
+              background: '#eef2ff',
+              borderRadius: '10px',
+              border: '1px solid #e0e7ff',
+            }}
+          >
+            Assigned · {ticket.assignedToName}
           </div>
         )}
 
-        {/* Rejection reason preview for rejected tickets */}
         {ticket.status === 'REJECTED' && ticket.rejectionReason && (
-          <div className="mt-3 p-2 bg-red-50 rounded text-xs text-red-700">
-            <span className="font-medium">Rejection:</span> {ticket.rejectionReason.substring(0, 60)}
-            {ticket.rejectionReason.length > 60 ? '...' : ''}
+          <div
+            style={{
+              marginTop: '12px',
+              padding: '10px 12px',
+              fontSize: '0.75rem',
+              lineHeight: 1.45,
+              color: '#991b1b',
+              background: 'linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%)',
+              border: '1px solid #fecaca',
+              borderRadius: '10px',
+            }}
+          >
+            <span style={{ fontWeight: 700 }}>Reason · </span>
+            {ticket.rejectionReason.length > 80
+              ? `${ticket.rejectionReason.substring(0, 80)}…`
+              : ticket.rejectionReason}
           </div>
         )}
+
+        <div
+          style={{
+            marginTop: '14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            gap: '4px',
+            fontSize: '0.8125rem',
+            fontWeight: 600,
+            color: '#6366f1',
+          }}
+        >
+          View details
+          <ChevronRight size={16} />
+        </div>
       </div>
     </div>
   );

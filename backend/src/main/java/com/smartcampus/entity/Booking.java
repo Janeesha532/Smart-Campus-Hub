@@ -57,6 +57,10 @@ public class Booking {
     @Column(name = "rejection_reason")
     private String rejectionReason;
 
+    /** Latest note from an admin to the booking requester (does not change status). */
+    @Column(name = "admin_message", length = 500)
+    private String adminMessage;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 

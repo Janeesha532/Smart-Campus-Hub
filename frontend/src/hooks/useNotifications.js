@@ -83,17 +83,17 @@ const useNotifications = () => {
     }
   };
 
-  // Initial fetch and polling
+  // Initial fetch and polling (near–real-time alerts for users)
   useEffect(() => {
     refresh();
 
-    // Poll for unread count every 30 seconds
     const interval = setInterval(() => {
       fetchUnreadCount();
-    }, 30000);
+      fetchNotifications();
+    }, 15000);
 
     return () => clearInterval(interval);
-  }, [refresh, fetchUnreadCount]);
+  }, [refresh, fetchUnreadCount, fetchNotifications]);
 
   return {
     notifications,

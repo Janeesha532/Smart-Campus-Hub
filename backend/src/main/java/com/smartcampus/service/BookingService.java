@@ -49,6 +49,11 @@ public interface BookingService {
     BookingResponseDTO rejectBooking(Long bookingId, String reason, Long adminId);
 
     /**
+     * Adds or updates an admin message on a booking (pending or approved). Notifies the requester.
+     */
+    BookingResponseDTO addAdminBookingMessage(Long bookingId, String message, Long adminId);
+
+    /**
      * Cancels an existing booking (user cancels their own booking).
      * Only APPROVED or PENDING bookings can be cancelled.
      * 

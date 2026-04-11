@@ -1,6 +1,7 @@
 package com.smartcampus.controller;
 
 import com.smartcampus.dto.BookingActionDTO;
+import com.smartcampus.dto.BookingAdminMessageDTO;
 import com.smartcampus.dto.BookingRequestDTO;
 import com.smartcampus.dto.BookingResponseDTO;
 import com.smartcampus.service.BookingService;
@@ -117,6 +118,19 @@ public class BookingController {
         Long adminId = getCurrentUserId();
         BookingResponseDTO rejected = bookingService.rejectBooking(id, actionDto.getReason(), adminId);
         return ResponseEntity.ok(rejected);
+    }
+
+    /**
+     * Admin posts a message to the booking requester (pending or approved). Notifies the user.
+     */
+    @PatchMapping("/bookings/{id}/admin-message")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<BookingResponseDTO> addAdminBookingMessage(
+            @PathVariable Long id,
+            @Valid @RequestBody BookingAdminMessageDTO dto) {
+        Long adminId = getCurrentUserId();
+        BookingResponseDTO updated = bookingService.addAdminBookingMessage(id, dto.getMessage(), adminId);
+        return ResponseEntity.ok(updated);
     }
 
     /**

@@ -325,12 +325,23 @@ const ResourceForm = ({ resource, isOpen, onClose }) => {
                       <input
                         type="radio"
                         name="status"
-                        value="OUT_OF_SERVICE"
-                        checked={formData.status === 'OUT_OF_SERVICE'}
+                        value="UNAVAILABLE"
+                        checked={formData.status === 'UNAVAILABLE'}
                         onChange={handleChange}
                         className="h-4 w-4 text-red-600 focus:ring-red-500"
                       />
-                      <span className="ml-2 text-sm text-gray-700">Out of Service</span>
+                      <span className="ml-2 text-sm text-gray-700">Unavailable</span>
+                    </label>
+                    <label className="flex items-center">
+                      <input
+                        type="radio"
+                        name="status"
+                        value="MAINTENANCE"
+                        checked={formData.status === 'MAINTENANCE'}
+                        onChange={handleChange}
+                        className="h-4 w-4 text-amber-600 focus:ring-amber-500"
+                      />
+                      <span className="ml-2 text-sm text-gray-700">Maintenance</span>
                     </label>
                   </div>
                 </div>
