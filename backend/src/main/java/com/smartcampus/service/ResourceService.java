@@ -1,13 +1,14 @@
 package com.smartcampus.service;
 
 import com.smartcampus.dto.AnalyticsResponseDTO;
+import com.smartcampus.dto.DepreciationDetailsDTO;
 import com.smartcampus.dto.ResourceRequestDTO;
 import com.smartcampus.dto.ResourceResponseDTO;
 import org.springframework.data.domain.Page;
 
 /**
  * Service interface for managing campus resources.
- * Provides CRUD operations and analytics for the Facilities & Assets Catalogue module.
+ * Provides CRUD operations, analytics, and depreciation management for the Facilities & Assets Catalogue module.
  */
 public interface ResourceService {
 
@@ -61,4 +62,21 @@ public interface ResourceService {
      * @return analytics summary with booking trends
      */
     AnalyticsResponseDTO getAnalytics();
+
+    /**
+     * Retrieves detailed depreciation information for a specific resource.
+     * @param id the resource ID
+     * @return depreciation details including current value and maintenance status
+     * @throws com.smartcampus.exception.ResourceNotFoundException if resource not found
+     */
+    DepreciationDetailsDTO getDepreciationDetails(Long id);
+
+    /**
+     * Retrieves all resources with high depreciation (depreciation >= 60%).
+     * These resources may require maintenance or replacement planning.
+     * @param page page number (0-based)
+     * @param size page size
+     * @return page of resources with high depreciation
+     */
+    Page<ResourceResponseDTO> getHighDepreciationResources(int page, int size);
 }

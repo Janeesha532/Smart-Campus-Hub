@@ -147,9 +147,9 @@ const TicketFormPage = () => {
       newErrors.description = 'Max 2000 characters';
     }
 
-    if (!formData.location.trim()) {
+    if (formData.category !== 'OTHER' && !formData.location.trim()) {
       newErrors.location = 'Location is required';
-    } else if (formData.location.length > 200) {
+    } else if (formData.location.trim() && formData.location.length > 200) {
       newErrors.location = 'Max 200 characters';
     }
 
@@ -175,8 +175,8 @@ const TicketFormPage = () => {
         category: formData.category,
         description: formData.description.trim(),
         priority: formData.priority,
-        location: formData.location.trim(),
-        resourceId: formData.resourceId ? parseInt(formData.resourceId, 10) : null,
+        location: formData.category === 'OTHER' ? 'N/A' : formData.location.trim(),
+        resourceId: formData.category === 'OTHER' ? null : (formData.resourceId ? parseInt(formData.resourceId, 10) : null),
         preferredContactEmail: formData.preferredContactEmail.trim() || null,
         preferredContactPhone: formData.preferredContactPhone.trim() || null,
       };
@@ -510,66 +510,68 @@ const TicketFormPage = () => {
             </div>
           </div>
 
-          <div style={sectionShell}>
-            <SectionHeader icon={MapPin} title="Where?" subtitle="Location helps technicians find the right place." />
-            <div style={{ padding: '24px' }}>
-              <div style={{ marginBottom: '22px' }}>
-                <label style={labelStyle}>
-                  Location <span style={{ color: '#ef4444' }}>*</span>
-                </label>
-                <input
-                  type="text"
-                  name="location"
-                  value={formData.location}
-                  onChange={handleChange}
-                  placeholder="e.g. Building A, Floor 2, Room 204"
-                  maxLength={200}
-                  style={{ ...inputBase, borderColor: fieldBorder('location') }}
-                  {...bindFocus('location')}
-                />
-                {errors.location && (
-                  <p style={{ margin: '8px 0 0', fontSize: '0.8125rem', color: '#dc2626' }}>{errors.location}</p>
-                )}
-              </div>
-
-              <div>
-                <label style={labelStyle}>
-                  Related resource <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span>
-                </label>
-                {loadingResources ? (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '16px',
-                      background: '#f8fafc',
-                      borderRadius: '12px',
-                      border: '1px solid #e2e8f0',
-                    }}
-                  >
-                    <Loader2 size={22} color="#6366f1" style={{ animation: 'spin 0.9s linear infinite' }} />
-                    <span style={{ color: '#64748b', fontSize: '0.875rem' }}>Loading resources…</span>
-                  </div>
-                ) : (
-                  <select
-                    name="resourceId"
-                    value={formData.resourceId}
+          {formData.category !== 'OTHER' && (
+            <div style={sectionShell}>
+              <SectionHeader icon={MapPin} title="Where?" subtitle="Location helps technicians find the right place." />
+              <div style={{ padding: '24px' }}>
+                <div style={{ marginBottom: '22px' }}>
+                  <label style={labelStyle}>
+                    Location <span style={{ color: '#ef4444' }}>*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="location"
+                    value={formData.location}
                     onChange={handleChange}
-                    style={{ ...inputBase, cursor: 'pointer' }}
-                    {...bindFocus('resourceId')}
-                  >
-                    <option value="">None — not tied to a catalogue resource</option>
-                    {resources.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} — {r.location}
-                      </option>
-                    ))}
-                  </select>
-                )}
+                    placeholder="e.g. Building A, Floor 2, Room 204"
+                    maxLength={200}
+                    style={{ ...inputBase, borderColor: fieldBorder('location') }}
+                    {...bindFocus('location')}
+                  />
+                  {errors.location && (
+                    <p style={{ margin: '8px 0 0', fontSize: '0.8125rem', color: '#dc2626' }}>{errors.location}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label style={labelStyle}>
+                    Related resource <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span>
+                  </label>
+                  {loadingResources ? (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '12px',
+                        padding: '16px',
+                        background: '#f8fafc',
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                      }}
+                    >
+                      <Loader2 size={22} color="#6366f1" style={{ animation: 'spin 0.9s linear infinite' }} />
+                      <span style={{ color: '#64748b', fontSize: '0.875rem' }}>Loading resources…</span>
+                    </div>
+                  ) : (
+                    <select
+                      name="resourceId"
+                      value={formData.resourceId}
+                      onChange={handleChange}
+                      style={{ ...inputBase, cursor: 'pointer' }}
+                      {...bindFocus('resourceId')}
+                    >
+                      <option value="">None — not tied to a catalogue resource</option>
+                      {resources.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name} — {r.location}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           <div style={sectionShell}>
             <SectionHeader icon={ImageIcon} title="Photos" subtitle="Up to three images (JPEG, PNG, WebP)." />

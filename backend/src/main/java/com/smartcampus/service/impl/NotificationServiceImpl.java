@@ -20,7 +20,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.format.DateTimeFormatter;
@@ -48,6 +50,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void createNotification(NotificationCreateDTO dto) {
         try {
             Optional<User> recipientOpt = userRepository.findById(dto.getRecipientId());
@@ -71,7 +74,7 @@ public class NotificationServiceImpl implements NotificationService {
             notificationRepository.save(notification);
         } catch (Exception e) {
             // Log but don't throw - notifications are non-critical
-            log.error("Failed to create notification: {}", e.getMessage());
+            log.error("Failed to create notification for user {}: {}", dto.getRecipientId(), e.getMessage(), e);
         }
     }
 
@@ -129,8 +132,12 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyTicketStatusChanged(Long ticketId, Long userId, String ticketTitle, String newStatus, String detailNote) {
-        String message = "Your ticket '" + ticketTitle + "' status changed to " + newStatus + ".";
+        String prettyStatus = newStatus == null
+                ? "updated"
+                : newStatus.replace('_', ' ').toLowerCase();
+        String message = "Your ticket '" + ticketTitle + "' status changed to " + prettyStatus + ".";
         if (detailNote != null && !detailNote.isBlank()) {
             message += " " + detailNote;
         }
@@ -196,6 +203,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Async
     public void notifyOnTicketCreated(Ticket ticket) {
         Long tid = ticket.getId();
         String title = ticket.getTitle();
@@ -249,6 +257,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyOnTicketAssigned(Ticket ticket, User technician) {
         notifyTicketAssigned(ticket.getId(), technician.getId(), ticket.getTitle());
 
@@ -266,6 +275,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyOnTicketDeleted(Ticket ticket, boolean deletedByAdmin) {
         Long tid = ticket.getId();
         String title = ticket.getTitle();
@@ -296,21 +306,41 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void notifyOnResourceCatalogChanged(String actionSummary, Resource resource) {
-        String msg = actionSummary + ": " + resource.getName() + " (" + resource.getType().name() + ").";
-        Long rid = resource.getId();
-        for (UserRole role : List.of(UserRole.USER, UserRole.TECHNICIAN)) {
-            for (User u : userRepository.findByRole(role)) {
-                if (Boolean.TRUE.equals(u.getEnabled())) {
-                    createNotification(NotificationCreateDTO.builder()
-                            .recipientId(u.getId())
-                            .type(NotificationType.RESOURCE_CATALOG_CHANGED)
-                            .title("Resources updated")
-                            .message(msg)
-                            .referenceId(rid)
-                            .referenceType("RESOURCE")
-                            .build());
+        try {
+            // Fire and forget - don't wait for completion
+            new Thread(() -> {
+                try {
+                    String msg = actionSummary + ": " + resource.getName() + " (" + resource.getType().name() + ").";
+                    Long rid = resource.getId();
+                    
+                    for (UserRole role : List.of(UserRole.USER, UserRole.TECHNICIAN)) {
+                        try {
+                            for (User u : userRepository.findByRole(role)) {
+                                if (Boolean.TRUE.equals(u.getEnabled())) {
+                                    try {
+                                        createNotification(NotificationCreateDTO.builder()
+                                                .recipientId(u.getId())
+                                                .type(NotificationType.RESOURCE_CATALOG_CHANGED)
+                                                .title("Resources updated")
+                                                .message(msg)
+                                                .referenceId(rid)
+                                                .referenceType("RESOURCE")
+                                                .build());
+                                    } catch (Exception e) {
+                                        log.debug("Failed to notify user {}: {}", u.getId(), e.getMessage());
+                                    }
+                                }
+                            }
+                        } catch (Exception e) {
+                            log.debug("Failed to fetch users for role {}: {}", role, e.getMessage());
+                        }
+                    }
+                } catch (Exception e) {
+                    log.debug("Error in notification thread: {}", e.getMessage());
                 }
-            }
+            }).start();
+        } catch (Exception e) {
+            log.debug("Error starting notification thread: {}", e.getMessage());
         }
     }
 
@@ -364,6 +394,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional
     public void notifyOnCommentAdded(Ticket ticket, User author) {
         Long tid = ticket.getId();
         String ttitle = ticket.getTitle();
@@ -396,6 +427,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional
     public void notifyNewComment(Long ticketId, Long ticketOwnerId, String commenterName, String ticketTitle) {
         NotificationCreateDTO dto = NotificationCreateDTO.builder()
                 .recipientId(ticketOwnerId)

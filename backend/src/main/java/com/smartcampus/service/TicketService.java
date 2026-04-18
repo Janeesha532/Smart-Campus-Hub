@@ -1,9 +1,11 @@
 package com.smartcampus.service;
 
 import com.smartcampus.dto.TicketAssignDTO;
+import com.smartcampus.dto.TicketAuditLogDTO;
 import com.smartcampus.dto.TicketRequestDTO;
 import com.smartcampus.dto.TicketResponseDTO;
 import com.smartcampus.dto.TicketStatusUpdateDTO;
+import com.smartcampus.dto.TicketUpdateDTO;
 import org.springframework.data.domain.Page;
 
 /**
@@ -76,8 +78,11 @@ public interface TicketService {
      * Updates a ticket's status with strict transition validation.
      * Valid transitions:
      * - OPEN → IN_PROGRESS (ADMIN/TECHNICIAN)
+     * - IN_PROGRESS → WAITING_FOR_END_USER_RESPONSE (ADMIN/TECHNICIAN, reply required)
+     * - WAITING_FOR_END_USER_RESPONSE → IN_PROGRESS (ADMIN/TECHNICIAN)
+     * - WAITING_FOR_END_USER_RESPONSE → RESOLVED (ADMIN/TECHNICIAN)
      * - IN_PROGRESS → RESOLVED (ADMIN/TECHNICIAN)
-     * - RESOLVED → CLOSED (ADMIN only)
+     * - RESOLVED → CLOSED (ADMIN/TECHNICIAN)
      * - Any → REJECTED (ADMIN only, reason required)
      *
      * @param ticketId the ID of the ticket
@@ -119,4 +124,33 @@ public interface TicketService {
      * @throws com.smartcampus.exception.ForbiddenException if user cannot delete this ticket
      */
     void deleteTicket(Long ticketId, Long userId, String role);
+
+    /**
+     * Updates ticket details (title, description, category, priority, location, contact info).
+     * Only the ticket reporter can update their own ticket details.
+     * Admins can also update any ticket.
+     * Changes are logged in the audit trail.
+     *
+     * @param ticketId the ID of the ticket to update
+     * @param dto the updated ticket data
+     * @param userId the ID of the user making the update
+     * @param role the role of the user
+     * @return the updated ticket as DTO
+     * @throws com.smartcampus.exception.TicketNotFoundException if ticket not found
+     * @throws com.smartcampus.exception.ForbiddenException if user cannot update this ticket
+     * @throws com.smartcampus.exception.ResourceNotFoundException if resource not found
+     */
+    TicketResponseDTO updateTicketDetails(Long ticketId, TicketUpdateDTO dto, Long userId, String role);
+
+    /**
+     * Retrieves the audit log/change history for a ticket.
+     * Shows all changes made to the ticket details.
+     *
+     * @param ticketId the ID of the ticket
+     * @param page the page number (0-based)
+     * @param size the page size
+     * @return paginated audit log entries
+     * @throws com.smartcampus.exception.TicketNotFoundException if ticket not found
+     */
+    Page<TicketAuditLogDTO> getTicketAuditLog(Long ticketId, int page, int size);
 }

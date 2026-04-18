@@ -3,9 +3,11 @@ package com.smartcampus.controller;
 import com.smartcampus.dto.CommentRequestDTO;
 import com.smartcampus.dto.CommentResponseDTO;
 import com.smartcampus.dto.TicketAssignDTO;
+import com.smartcampus.dto.TicketAuditLogDTO;
 import com.smartcampus.dto.TicketRequestDTO;
 import com.smartcampus.dto.TicketResponseDTO;
 import com.smartcampus.dto.TicketStatusUpdateDTO;
+import com.smartcampus.dto.TicketUpdateDTO;
 import com.smartcampus.dto.AttachmentResponseDTO;
 import com.smartcampus.service.AttachmentService;
 import com.smartcampus.service.CommentService;
@@ -154,6 +156,35 @@ public class TicketController {
         String role = getCurrentUserRole();
         ticketService.deleteTicket(id, userId, role);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Updates ticket details (title, description, category, priority, location, contact info).
+     * Only the ticket reporter or admin can update a ticket.
+     */
+    @PutMapping("/tickets/{id}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<TicketResponseDTO> updateTicketDetails(
+            @PathVariable Long id,
+            @Valid @RequestBody TicketUpdateDTO dto) {
+        Long userId = getCurrentUserId();
+        String role = getCurrentUserRole();
+        TicketResponseDTO updated = ticketService.updateTicketDetails(id, dto, userId, role);
+        return ResponseEntity.ok(updated);
+    }
+
+    /**
+     * Retrieves the audit log/change history for a ticket.
+     * Shows all changes made to the ticket details.
+     */
+    @GetMapping("/tickets/{id}/audit-log")
+    @PreAuthorize("hasRole('USER') or hasRole('TECHNICIAN') or hasRole('ADMIN')")
+    public ResponseEntity<Page<TicketAuditLogDTO>> getTicketAuditLog(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Page<TicketAuditLogDTO> auditLog = ticketService.getTicketAuditLog(id, page, size);
+        return ResponseEntity.ok(auditLog);
     }
 
     // ==================== ATTACHMENT ENDPOINTS ====================

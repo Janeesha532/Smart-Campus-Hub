@@ -6,12 +6,14 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 /**
  * JPA Entity representing a campus resource (lecture hall, lab, meeting room, or equipment).
- * Tracks availability windows, capacity, and operational status.
+ * Tracks availability windows, capacity, operational status, and depreciation information.
  */
 @Entity
 @Table(name = "resources")
@@ -48,6 +50,13 @@ public class Resource {
     @Column(nullable = false)
     @Builder.Default
     private ResourceStatus status = ResourceStatus.ACTIVE;
+
+    // Financial fields (minimal - actual depreciation handled by AssetDepreciation entity)
+    @Column(precision = 10, scale = 2)
+    private BigDecimal purchaseCost;
+
+    @Column
+    private LocalDate purchaseDate;
 
     // Room-specific fields (for LECTURE_HALL, LAB, MEETING_ROOM)
     @Column(length = 100)

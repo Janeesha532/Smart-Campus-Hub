@@ -64,7 +64,14 @@ public class CommentServiceImpl implements CommentService {
                 .build();
 
         Comment saved = commentRepository.save(comment);
-        notificationService.notifyOnCommentAdded(ticket, user);
+        
+        // Send notification in a non-critical way to avoid transaction rollback
+        try {
+            notificationService.notifyOnCommentAdded(ticket, user);
+        } catch (Exception e) {
+            // Log but don't fail the comment creation if notification fails
+            System.err.println("Failed to send comment notification: " + e.getMessage());
+        }
 
         return mapToDTO(saved);
     }

@@ -5,25 +5,36 @@ import ticketService from '../../services/ticketService';
  * StatusUpdatePanel Component - Admin/technician panel for updating ticket status.
  * Shows valid next statuses based on current status with required fields for certain transitions.
  */
-const StatusUpdatePanel = ({ ticket, onStatusUpdated }) => {
+const StatusUpdatePanel = ({ ticket, onStatusUpdated, userRole = 'USER' }) => {
   const [selectedStatus, setSelectedStatus] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
   const [resolutionNotes, setResolutionNotes] = useState('');
+  const [adminReply, setAdminReply] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
   // Define valid transitions based on current status
   const getValidTransitions = (currentStatus) => {
+    const canReject = userRole === 'ADMIN';
     switch (currentStatus) {
       case 'OPEN':
         return [
           { value: 'IN_PROGRESS', label: 'Start Work (In Progress)' },
-          { value: 'REJECTED', label: 'Reject Ticket' },
+          ...(canReject ? [{ value: 'REJECTED', label: 'Reject Ticket' }] : []),
         ];
       case 'IN_PROGRESS':
         return [
+          {
+            value: 'WAITING_FOR_END_USER_RESPONSE',
+            label: 'Waiting for End User Response',
+          },
           { value: 'RESOLVED', label: 'Mark Resolved' },
-          { value: 'REJECTED', label: 'Reject Ticket' },
+          ...(canReject ? [{ value: 'REJECTED', label: 'Reject Ticket' }] : []),
+        ];
+      case 'WAITING_FOR_END_USER_RESPONSE':
+        return [
+          { value: 'IN_PROGRESS', label: 'Resume Work (In Progress)' },
+          { value: 'RESOLVED', label: 'Mark Resolved' },
         ];
       case 'RESOLVED':
         return [
@@ -40,6 +51,8 @@ const StatusUpdatePanel = ({ ticket, onStatusUpdated }) => {
 
   const requiresRejectionReason = selectedStatus === 'REJECTED';
   const requiresResolutionNotes = selectedStatus === 'RESOLVED' || selectedStatus === 'CLOSED';
+  const requiresUserResponseRequest = selectedStatus === 'WAITING_FOR_END_USER_RESPONSE';
+  const showAdminReply = Boolean(selectedStatus);
 
   const handleSubmit = async () => {
     if (!selectedStatus) return;
@@ -47,6 +60,10 @@ const StatusUpdatePanel = ({ ticket, onStatusUpdated }) => {
     // Validation
     if (requiresRejectionReason && !rejectionReason.trim()) {
       setError('Rejection reason is required');
+      return;
+    }
+    if (requiresUserResponseRequest && !adminReply.trim()) {
+      setError('Please describe what information is needed from the user');
       return;
     }
 
@@ -58,6 +75,7 @@ const StatusUpdatePanel = ({ ticket, onStatusUpdated }) => {
         status: selectedStatus,
         ...(requiresRejectionReason && { reason: rejectionReason.trim() }),
         ...(requiresResolutionNotes && { resolutionNotes: resolutionNotes.trim() }),
+        ...(adminReply.trim() && { adminReply: adminReply.trim() }),
       };
 
       await ticketService.updateTicketStatus(ticket.id, statusData);
@@ -66,6 +84,7 @@ const StatusUpdatePanel = ({ ticket, onStatusUpdated }) => {
       setSelectedStatus('');
       setRejectionReason('');
       setResolutionNotes('');
+      setAdminReply('');
       
       onStatusUpdated?.();
     } catch (err) {
@@ -79,6 +98,7 @@ const StatusUpdatePanel = ({ ticket, onStatusUpdated }) => {
     setSelectedStatus('');
     setRejectionReason('');
     setResolutionNotes('');
+    setAdminReply('');
     setError(null);
   };
 
@@ -153,6 +173,28 @@ const StatusUpdatePanel = ({ ticket, onStatusUpdated }) => {
             rows={3}
             className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
           />
+        </div>
+      )}
+
+      {/* Admin Reply/Comment Input */}
+      {showAdminReply && (
+        <div className="mb-3">
+          <label className="block text-xs font-medium text-gray-700 mb-1">
+            Reply to User{' '}
+            <span className="text-gray-400 font-normal">
+              {requiresUserResponseRequest ? '(required for waiting status)' : '(optional)'}
+            </span>
+          </label>
+          <textarea
+            value={adminReply}
+            onChange={(e) => setAdminReply(e.target.value)}
+            placeholder="Add a message to notify the user about this status change..."
+            rows={3}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+          />
+          <p className="mt-1 text-xs text-gray-500">
+            This will be sent as a notification to the user who reported the ticket.
+          </p>
         </div>
       )}
 

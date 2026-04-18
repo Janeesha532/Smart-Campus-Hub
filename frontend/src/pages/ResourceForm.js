@@ -20,7 +20,10 @@ import {
   CheckCircle2,
   XCircle,
   Projector,
-  Snowflake
+  Snowflake,
+  TrendingDown,
+  DollarSign,
+  Calendar
 } from 'lucide-react';
 import { useToast } from '../components/Toast';
 
@@ -56,6 +59,12 @@ const ResourceForm = () => {
     storageLocation: '',
     brand: '',
     model: '',
+    // Depreciation fields
+    purchaseCost: '',
+    purchaseDate: '',
+    usefulLifeYears: '',
+    salvageValue: '',
+    depreciationMethod: 'STRAIGHT_LINE',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -119,6 +128,12 @@ const ResourceForm = () => {
           storageLocation: data.storageLocation || '',
           brand: data.brand || '',
           model: data.model || '',
+          // Depreciation fields
+          purchaseCost: data.purchaseCost ? parseFloat(data.purchaseCost) : '',
+          purchaseDate: data.purchaseDate || '',
+          usefulLifeYears: data.usefulLifeYears || '',
+          salvageValue: data.salvageValue ? parseFloat(data.salvageValue) : '',
+          depreciationMethod: data.depreciationMethod || 'STRAIGHT_LINE',
         });
       }
     } catch (err) {
@@ -173,6 +188,10 @@ const ResourceForm = () => {
         capacity: formData.capacity ? parseInt(formData.capacity, 10) : null,
         floor: formData.floor ? parseInt(formData.floor, 10) : null,
         quantity: formData.quantity ? parseInt(formData.quantity, 10) : null,
+        // Depreciation fields
+        purchaseCost: formData.purchaseCost ? parseFloat(formData.purchaseCost) : null,
+        usefulLifeYears: formData.usefulLifeYears ? parseInt(formData.usefulLifeYears, 10) : null,
+        salvageValue: formData.salvageValue ? parseFloat(formData.salvageValue) : null,
       };
       
       if (isEdit) {
@@ -435,6 +454,99 @@ const ResourceForm = () => {
               </div>
             </div>
           )}
+
+          {/* Depreciation Details Section */}
+          <div style={{ ...sectionStyles, borderLeft: '4px solid #8b5cf6' }}>
+            <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b', margin: '0 0 24px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <TrendingDown size={24} /> Asset Depreciation (Optional)
+            </h2>
+            <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '24px', fontStyle: 'italic' }}>
+              📊 Track asset value over time using straight-line depreciation. The system will automatically calculate current value and flag resources needing maintenance if value drops below 20%.
+            </p>
+            
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '24px' }}>
+              <div>
+                <label style={labelStyles}>
+                  <DollarSign size={14} style={{ display: 'inline', marginRight: '4px' }} /> Purchase Cost
+                </label>
+                <input
+                  type="number"
+                  name="purchaseCost"
+                  value={formData.purchaseCost}
+                  onChange={handleChange}
+                  step="0.01"
+                  min="0"
+                  placeholder="e.g., 5000.00"
+                  style={inputStyles}
+                />
+              </div>
+
+              <div>
+                <label style={labelStyles}>
+                  <Calendar size={14} style={{ display: 'inline', marginRight: '4px' }} /> Purchase Date
+                </label>
+                <input
+                  type="date"
+                  name="purchaseDate"
+                  value={formData.purchaseDate}
+                  onChange={handleChange}
+                  style={inputStyles}
+                />
+              </div>
+
+              <div>
+                <label style={labelStyles}>Useful Life (Years)</label>
+                <input
+                  type="number"
+                  name="usefulLifeYears"
+                  value={formData.usefulLifeYears}
+                  onChange={handleChange}
+                  min="1"
+                  placeholder="e.g., 5"
+                  style={inputStyles}
+                />
+              </div>
+
+              <div>
+                <label style={labelStyles}>Salvage Value</label>
+                <input
+                  type="number"
+                  name="salvageValue"
+                  value={formData.salvageValue}
+                  onChange={handleChange}
+                  step="0.01"
+                  min="0"
+                  placeholder="e.g., 500.00"
+                  style={inputStyles}
+                />
+              </div>
+
+              <div>
+                <label style={labelStyles}>Depreciation Method</label>
+                <select
+                  name="depreciationMethod"
+                  value={formData.depreciationMethod}
+                  onChange={handleChange}
+                  style={inputStyles}
+                >
+                  <option value="STRAIGHT_LINE">Straight-Line</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Depreciation Info Box */}
+            {formData.purchaseCost && formData.purchaseDate && formData.usefulLifeYears && (
+              <div style={{ marginTop: '20px', padding: '16px', background: '#f3e8ff', borderRadius: '12px', borderLeft: '4px solid #8b5cf6' }}>
+                <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#6d28d9', fontWeight: '600' }}>
+                  💡 Depreciation Formula:
+                </p>
+                <code style={{ fontSize: '12px', color: '#5b21b6', lineHeight: '1.6', display: 'block' }}>
+                  Annual Depreciation = (Purchase Cost - Salvage Value) / Useful Life Years<br />
+                  Current Value = Purchase Cost - (Years Used × Annual Depreciation)
+                </code>
+              </div>
+            )}
+          </div>
 
           {/* Availability - Only for rooms */}
           {!isEquipmentType && (

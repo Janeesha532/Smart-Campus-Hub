@@ -570,7 +570,7 @@ const AdminDashboard = () => {
             >
               <List size={20} /> Manage Resources
             </button>
-            <button onClick={() => navigate('/bookings')} style={{
+            <button onClick={() => navigate('/bookings/my')} style={{
               display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 20px',
               borderRadius: '14px', border: '2px solid #e2e8f0',
               background: 'white', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer',
@@ -587,7 +587,7 @@ const AdminDashboard = () => {
             >
               <Calendar size={20} /> View Bookings
             </button>
-            <button onClick={() => navigate('/tickets')} style={{
+            <button onClick={() => navigate('/admin/tickets')} style={{
               display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 20px',
               borderRadius: '14px', border: '2px solid #e2e8f0',
               background: 'white', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer',
@@ -602,7 +602,41 @@ const AdminDashboard = () => {
               e.currentTarget.style.color = '#475569';
             }}
             >
-              <Ticket size={20} /> View Tickets
+              <Ticket size={20} /> Manage All Tickets
+            </button>
+            <button onClick={() => navigate('/profile')} style={{
+              display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 20px',
+              borderRadius: '14px', border: '2px solid #e2e8f0',
+              background: 'white', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer',
+              transition: 'all 0.3s ease'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = '#ec4899';
+              e.currentTarget.style.color = '#ec4899';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = '#e2e8f0';
+              e.currentTarget.style.color = '#475569';
+            }}
+            >
+              <Shield size={20} /> My Account
+            </button>
+            <button onClick={() => navigate('/admin/accounting')} style={{
+              display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 20px',
+              borderRadius: '14px', border: '2px solid #e2e8f0',
+              background: 'white', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer',
+              transition: 'all 0.3s ease'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = '#10b981';
+              e.currentTarget.style.color = '#10b981';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = '#e2e8f0';
+              e.currentTarget.style.color = '#475569';
+            }}
+            >
+              <BarChart3 size={20} /> Asset Accounting
             </button>
           </div>
         </div>

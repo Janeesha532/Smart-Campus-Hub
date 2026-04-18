@@ -1,6 +1,7 @@
 package com.smartcampus.controller;
 
 import com.smartcampus.dto.AnalyticsResponseDTO;
+import com.smartcampus.dto.DepreciationDetailsDTO;
 import com.smartcampus.dto.ResourceRequestDTO;
 import com.smartcampus.dto.ResourceResponseDTO;
 import com.smartcampus.service.ResourceService;
@@ -15,7 +16,8 @@ import java.util.Map;
 
 /**
  * REST Controller for managing campus resources.
- * Provides endpoints for CRUD operations and analytics for the Facilities & Assets Catalogue.
+ * Provides endpoints for CRUD operations, analytics, and depreciation management 
+ * for the Facilities & Assets Catalogue module.
  */
 @RestController
 @RequestMapping("/api/resources")
@@ -121,6 +123,12 @@ public class ResourceController {
         dto.setStorageLocation(current.getStorageLocation());
         dto.setBrand(current.getBrand());
         dto.setModel(current.getModel());
+        // Preserve depreciation fields
+        dto.setPurchaseCost(current.getPurchaseCost());
+        dto.setPurchaseDate(current.getPurchaseDate());
+        dto.setUsefulLifeYears(current.getUsefulLifeYears());
+        dto.setSalvageValue(current.getSalvageValue());
+        dto.setDepreciationMethod(current.getDepreciationMethod());
         
         ResourceResponseDTO updated = resourceService.updateResource(id, dto);
         return ResponseEntity.ok(updated);
@@ -134,5 +142,37 @@ public class ResourceController {
     public ResponseEntity<AnalyticsResponseDTO> getAnalytics() {
         AnalyticsResponseDTO analytics = resourceService.getAnalytics();
         return ResponseEntity.ok(analytics);
+    }
+
+    /**
+     * Retrieves detailed depreciation information for a specific resource. Admin only.
+     * Includes current value, annual depreciation, years used, and maintenance status.
+     * 
+     * @param id the resource ID
+     * @return depreciation details with maintenance indicators
+     */
+    @GetMapping("/{id}/depreciation")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<DepreciationDetailsDTO> getDepreciationDetails(@PathVariable Long id) {
+        DepreciationDetailsDTO details = resourceService.getDepreciationDetails(id);
+        return ResponseEntity.ok(details);
+    }
+
+    /**
+     * Retrieves paginated list of resources with high depreciation (≥60%).
+     * These resources may require maintenance, repair, or replacement planning.
+     * Admin only.
+     * 
+     * @param page page number (0-based)
+     * @param size page size
+     * @return page of high-depreciation resources
+     */
+    @GetMapping("/depreciation/high")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Page<ResourceResponseDTO>> getHighDepreciationResources(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Page<ResourceResponseDTO> resources = resourceService.getHighDepreciationResources(page, size);
+        return ResponseEntity.ok(resources);
     }
 }

@@ -41,7 +41,7 @@ public class Ticket {
     private TicketPriority priority;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 50)
     @Builder.Default
     private TicketStatus status = TicketStatus.OPEN;
 

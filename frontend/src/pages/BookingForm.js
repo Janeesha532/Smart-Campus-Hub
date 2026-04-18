@@ -73,7 +73,7 @@ const BookingForm = () => {
 
     try {
       await bookingService.create(formData);
-      navigate('/bookings');
+      navigate('/bookings/my');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create booking');
     } finally {
@@ -172,7 +172,7 @@ const BookingForm = () => {
           <button 
             type="button" 
             className="btn btn-secondary" 
-            onClick={() => navigate('/bookings')}
+            onClick={() => navigate('/bookings/my')}
             style={{ marginLeft: '10px' }}
           >
             Cancel

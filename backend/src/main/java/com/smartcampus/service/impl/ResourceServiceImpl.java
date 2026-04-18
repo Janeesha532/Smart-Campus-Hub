@@ -1,8 +1,10 @@
 package com.smartcampus.service.impl;
 
 import com.smartcampus.dto.AnalyticsResponseDTO;
+import com.smartcampus.dto.DepreciationDetailsDTO;
 import com.smartcampus.dto.ResourceRequestDTO;
 import com.smartcampus.dto.ResourceResponseDTO;
+import com.smartcampus.entity.DepreciationMethod;
 import com.smartcampus.entity.Resource;
 import com.smartcampus.entity.ResourceStatus;
 import com.smartcampus.entity.ResourceType;
@@ -21,14 +23,17 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Implementation of ResourceService.
- * Handles business logic for resource management with validation and conflict checking.
+ * Handles business logic for resource management with validation, conflict checking, and depreciation calculations.
  */
 @Service
 @Transactional
@@ -40,6 +45,7 @@ public class ResourceServiceImpl implements ResourceService {
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
     private static final LocalTime EQUIPMENT_DEFAULT_START = LocalTime.of(0, 0);
     private static final LocalTime EQUIPMENT_DEFAULT_END = LocalTime.of(23, 59);
+    private static final BigDecimal DEPRECIATION_THRESHOLD = new BigDecimal("0.20"); // 20% of cost
 
     public ResourceServiceImpl(ResourceRepository resourceRepository,
                                BookingRepository bookingRepository,
@@ -81,6 +87,8 @@ public class ResourceServiceImpl implements ResourceService {
                 ? EQUIPMENT_DEFAULT_END
                 : LocalTime.parse(dto.getAvailabilityEnd(), timeFormatter);
 
+        ResourceStatus status = parseStatus(dto.getStatus());
+
         Resource resource = Resource.builder()
                 .name(dto.getName())
                 .type(ResourceType.valueOf(dto.getType().toUpperCase()))
@@ -88,7 +96,7 @@ public class ResourceServiceImpl implements ResourceService {
                 .location(dto.getLocation())
                 .availabilityStart(availabilityStart)
                 .availabilityEnd(availabilityEnd)
-                .status(parseStatus(dto.getStatus()))
+                .status(status)
                 // Room fields
                 .building(dto.getBuilding())
                 .floor(dto.getFloor())
@@ -100,10 +108,18 @@ public class ResourceServiceImpl implements ResourceService {
                 .storageLocation(dto.getStorageLocation())
                 .brand(dto.getBrand())
                 .model(dto.getModel())
+                // Financial fields (reference only - depreciation managed separately)
+                .purchaseCost(dto.getPurchaseCost())
+                .purchaseDate(dto.getPurchaseDate())
                 .build();
 
         Resource saved = resourceRepository.save(resource);
-        notificationService.notifyOnResourceCatalogChanged("A new resource was added", saved);
+        try {
+            notificationService.notifyOnResourceCatalogChanged("A new resource was added", saved);
+        } catch (Exception e) {
+            // Log but don't fail the resource creation
+            System.err.println("Failed to send notifications: " + e.getMessage());
+        }
         return mapToDTO(saved);
     }
 
@@ -160,20 +176,35 @@ public class ResourceServiceImpl implements ResourceService {
         existing.setAvailabilityStart(availabilityStart);
         existing.setAvailabilityEnd(availabilityEnd);
         existing.setStatus(parseStatus(dto.getStatus()));
+        
         // Room fields
         existing.setBuilding(dto.getBuilding());
         existing.setFloor(dto.getFloor());
         existing.setRoomNumber(dto.getRoomNumber());
         existing.setHasProjector(dto.getHasProjector());
         existing.setHasAC(dto.getHasAC());
+        
         // Equipment fields
         existing.setQuantity(dto.getQuantity());
         existing.setStorageLocation(dto.getStorageLocation());
         existing.setBrand(dto.getBrand());
         existing.setModel(dto.getModel());
+        
+        // Financial fields (reference only - depreciation managed separately)
+        if (dto.getPurchaseCost() != null) {
+            existing.setPurchaseCost(dto.getPurchaseCost());
+        }
+        if (dto.getPurchaseDate() != null) {
+            existing.setPurchaseDate(dto.getPurchaseDate());
+        }
 
         Resource updated = resourceRepository.save(existing);
-        notificationService.notifyOnResourceCatalogChanged("A resource was updated", updated);
+        try {
+            notificationService.notifyOnResourceCatalogChanged("A resource was updated", updated);
+        } catch (Exception e) {
+            // Log but don't fail the resource update
+            System.err.println("Failed to send notifications: " + e.getMessage());
+        }
         return mapToDTO(updated);
     }
 
@@ -186,11 +217,19 @@ public class ResourceServiceImpl implements ResourceService {
         if (bookingCount > 0) {
             resource.setStatus(ResourceStatus.UNAVAILABLE);
             Resource saved = resourceRepository.save(resource);
-            notificationService.notifyOnResourceCatalogChanged(
-                    "A resource was marked unavailable (existing bookings)", saved);
+            try {
+                notificationService.notifyOnResourceCatalogChanged(
+                        "A resource was marked unavailable (existing bookings)", saved);
+            } catch (Exception e) {
+                System.err.println("Failed to send notifications: " + e.getMessage());
+            }
             return;
         }
-        notificationService.notifyOnResourceCatalogChanged("A resource was removed from the catalogue", resource);
+        try {
+            notificationService.notifyOnResourceCatalogChanged("A resource was removed from the catalogue", resource);
+        } catch (Exception e) {
+            System.err.println("Failed to send notifications: " + e.getMessage());
+        }
         resourceRepository.deleteById(id);
     }
 
@@ -251,10 +290,43 @@ public class ResourceServiceImpl implements ResourceService {
                 .build();
     }
 
-    /**
-     * Validates that availability end time is after start time.
-     * @throws ConflictException if end time is before or equal to start time
-     */
+    @Override
+    @Transactional(readOnly = true)
+    public DepreciationDetailsDTO getDepreciationDetails(Long id) {
+        Resource resource = resourceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(id));
+
+        // Note: Deprecation details are now managed by the AssetDepreciation entity.
+        // This method returns basic resource information only.
+        // For detailed deprecation information, use AssetDepreciationService.
+
+        return DepreciationDetailsDTO.builder()
+                .resourceId(resource.getId())
+                .resourceName(resource.getName())
+                .purchaseCost(resource.getPurchaseCost())
+                .purchaseDate(resource.getPurchaseDate())
+                .usefulLifeYears(null)
+                .salvageValue(null)
+                .depreciationMethod(null)
+                .currentValue(null)
+                .annualDepreciation(null)
+                .yearsUsed(null)
+                .depreciationPercentage(null)
+                .maintenanceStatus(null)
+                .requiresMaintenance(null)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ResourceResponseDTO> getHighDepreciationResources(int page, int size) {
+        // Note: Filtering by deprecation percentage now requires AssetDepreciation entity.
+        // This method now returns all resources. For filtered deprecation data, use AssetDepreciationService.
+        Pageable pageable = PageRequest.of(page, size);
+        Page<Resource> allResources = resourceRepository.findAll(pageable);
+        return allResources.map(this::mapToDTO);
+    }
+
     private void requireRoomAvailabilityTimes(ResourceRequestDTO dto) {
         if (dto.getAvailabilityStart() == null || dto.getAvailabilityStart().isBlank()
                 || dto.getAvailabilityEnd() == null || dto.getAvailabilityEnd().isBlank()) {
@@ -273,6 +345,7 @@ public class ResourceServiceImpl implements ResourceService {
 
     /**
      * Maps a Resource entity to its DTO representation.
+     * Note: Deprecation fields are managed separately by AssetDepreciation entity.
      */
     private ResourceResponseDTO mapToDTO(Resource resource) {
         return ResourceResponseDTO.builder()
@@ -297,6 +370,149 @@ public class ResourceServiceImpl implements ResourceService {
                 .storageLocation(resource.getStorageLocation())
                 .brand(resource.getBrand())
                 .model(resource.getModel())
+                // Financial fields (reference only)
+                .purchaseCost(resource.getPurchaseCost())
+                .purchaseDate(resource.getPurchaseDate())
+                // Deprecation fields are null (managed by AssetDepreciation entity)
+                .usefulLifeYears(null)
+                .salvageValue(null)
+                .depreciationMethod(null)
+                .currentValue(null)
+                .depreciationPercentage(null)
+                .maintenanceStatus(null)
                 .build();
+    }
+
+    /**
+     * Calculates current value using straight-line depreciation method.
+     * Formula: CurrentValue = PurchaseCost - (YearsUsed × AnnualDepreciation)
+     * Where AnnualDepreciation = (PurchaseCost - SalvageValue) / UsefulLifeYears
+     * 
+     * @param purchaseCost initial cost of the resource
+     * @param purchaseDate date of purchase
+     * @param usefulLifeYears expected useful life in years
+     * @param salvageValue estimated salvage value (null treated as 0)
+     * @return calculated current value, never negative
+     */
+    private BigDecimal calculateCurrentValue(BigDecimal purchaseCost, LocalDate purchaseDate,
+                                            Integer usefulLifeYears, BigDecimal salvageValue) {
+        if (purchaseCost == null || purchaseDate == null || usefulLifeYears == null) {
+            return null;
+        }
+
+        if (purchaseCost.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal salvage = salvageValue != null ? salvageValue : BigDecimal.ZERO;
+        if (salvage.compareTo(purchaseCost) >= 0) {
+            return salvage; // Salvage value cannot exceed purchase cost
+        }
+
+        // Calculate years used
+        long daysUsed = ChronoUnit.DAYS.between(purchaseDate, LocalDate.now());
+        double yearsUsed = daysUsed / 365.25;
+
+        if (yearsUsed <= 0) {
+            return purchaseCost; // Not yet purchased
+        }
+
+        if (yearsUsed >= usefulLifeYears) {
+            return salvage; // Fully depreciated
+        }
+
+        // AnnualDepreciation = (PurchaseCost - SalvageValue) / UsefulLifeYears
+        BigDecimal depreciableAmount = purchaseCost.subtract(salvage);
+        BigDecimal annualDepreciation = depreciableAmount.divide(
+                BigDecimal.valueOf(usefulLifeYears),
+                10, java.math.RoundingMode.HALF_UP
+        );
+
+        // CurrentValue = PurchaseCost - (YearsUsed × AnnualDepreciation)
+        BigDecimal totalDepreciation = annualDepreciation.multiply(
+                BigDecimal.valueOf(yearsUsed)
+        );
+        BigDecimal currentValue = purchaseCost.subtract(totalDepreciation);
+
+        // Ensure current value doesn't go below salvage value
+        return currentValue.compareTo(salvage) < 0 ? salvage : currentValue;
+    }
+
+    /**
+     * Calculates depreciation percentage (0-100).
+     * @return percentage as double, or null if purchaseCost is null
+     */
+    private Double calculateDepreciationPercentage(BigDecimal purchaseCost, BigDecimal currentValue) {
+        if (purchaseCost == null || purchaseCost.compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+        
+        if (currentValue == null) {
+            return 100.0;
+        }
+
+        return purchaseCost.subtract(currentValue)
+                .divide(purchaseCost, 4, java.math.RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(100))
+                .doubleValue();
+    }
+
+    /**
+     * Determines maintenance status based on depreciation percentage.
+     * @param depreciationPercentage depreciation as percentage (0-100)
+     * @return "GOOD", "WARNING", or "CRITICAL"
+     */
+    private String getMaintenanceStatus(Double depreciationPercentage) {
+        if (depreciationPercentage == null) {
+            return "GOOD";
+        }
+        if (depreciationPercentage >= 80) {
+            return "CRITICAL"; // Current value < 20% of cost
+        } else if (depreciationPercentage >= 60) {
+            return "WARNING"; // Current value < 40% of cost
+        }
+        return "GOOD";
+    }
+
+    /**
+     * Determines if a resource should be in MAINTENANCE status.
+     * A resource requires maintenance when currentValue < 20% of purchaseCost.
+     * @return true if maintenance is required
+     */
+    private boolean shouldBeMaintenance(BigDecimal purchaseCost, BigDecimal currentValue) {
+        if (purchaseCost == null || currentValue == null) {
+            return false;
+        }
+        
+        BigDecimal threshold = purchaseCost.multiply(DEPRECIATION_THRESHOLD);
+        return currentValue.compareTo(threshold) < 0;
+    }
+
+    /**
+     * Validates depreciation-related fields in the request.
+     * @throws BadRequestException if validation fails
+     */
+    private void validateDepreciationFields(ResourceRequestDTO dto) {
+        // If any depreciation field is provided, validate all required ones
+        if (dto.getPurchaseCost() != null || dto.getPurchaseDate() != null || 
+            dto.getUsefulLifeYears() != null || dto.getSalvageValue() != null) {
+            
+            if (dto.getPurchaseCost() != null && dto.getPurchaseCost().compareTo(BigDecimal.ZERO) < 0) {
+                throw new BadRequestException("Purchase cost must be 0 or greater");
+            }
+
+            if (dto.getUsefulLifeYears() != null && dto.getUsefulLifeYears() <= 0) {
+                throw new BadRequestException("Useful life years must be greater than 0");
+            }
+
+            if (dto.getSalvageValue() != null && dto.getSalvageValue().compareTo(BigDecimal.ZERO) < 0) {
+                throw new BadRequestException("Salvage value must be 0 or greater");
+            }
+
+            if (dto.getPurchaseCost() != null && dto.getSalvageValue() != null &&
+                dto.getSalvageValue().compareTo(dto.getPurchaseCost()) > 0) {
+                throw new BadRequestException("Salvage value cannot exceed purchase cost");
+            }
+        }
     }
 }

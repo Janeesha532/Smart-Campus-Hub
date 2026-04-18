@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -41,13 +42,26 @@ public class UserServiceImpl implements UserService {
 
         if (existingUser.isPresent()) {
             User user = existingUser.get();
-            // Update name and picture if they changed
-            if (!user.getName().equals(name) || !user.getProfilePicture().equals(picture)) {
+            // Keep profile fields in sync with the latest Google account info.
+            if (!Objects.equals(user.getEmail(), email)
+                    || !Objects.equals(user.getName(), name)
+                    || !Objects.equals(user.getProfilePicture(), picture)) {
+                user.setEmail(email);
                 user.setName(name);
                 user.setProfilePicture(picture);
                 userRepository.save(user);
             }
             return user;
+        }
+
+        // If the email already exists, link that record to this Google subject ID.
+        Optional<User> existingByEmail = userRepository.findByEmail(email);
+        if (existingByEmail.isPresent()) {
+            User user = existingByEmail.get();
+            user.setGoogleId(googleId);
+            user.setName(name);
+            user.setProfilePicture(picture);
+            return userRepository.save(user);
         }
 
         // Create new user

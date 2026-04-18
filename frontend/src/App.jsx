@@ -25,11 +25,10 @@ import Home from './pages/Home';
 // Admin pages
 import AdminUsersPage from './pages/AdminUsersPage';
 import AdminDashboard from './pages/AdminDashboard';
-
-// Admin pages
 import AdminBookingsPage from './pages/AdminBookingsPage';
 import AdminTicketsPage from './pages/AdminTicketsPage';
 import AdminResourcesPage from './pages/AdminResourcesPage';
+import AssetAccountingDashboard from './pages/AssetAccountingDashboard';
 import AssignedTicketsPage from './pages/AssignedTicketsPage';
 
 /**
@@ -174,6 +173,14 @@ const App = () => {
               element={
                 <ProtectedRoute roles={['ADMIN']}>
                   <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/accounting"
+              element={
+                <ProtectedRoute roles={['ADMIN']}>
+                  <AssetAccountingDashboard />
                 </ProtectedRoute>
               }
             />

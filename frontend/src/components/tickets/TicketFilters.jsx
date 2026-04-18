@@ -6,6 +6,7 @@ const TICKET_STATUSES = [
   { value: '', label: 'All Statuses' },
   { value: 'OPEN', label: 'Open' },
   { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'WAITING_FOR_END_USER_RESPONSE', label: 'Waiting for End User Response' },
   { value: 'RESOLVED', label: 'Resolved' },
   { value: 'CLOSED', label: 'Closed' },
   { value: 'REJECTED', label: 'Rejected' },

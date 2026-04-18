@@ -9,6 +9,8 @@ import CategoryBadge from '../components/tickets/CategoryBadge';
 import CommentThread from '../components/tickets/CommentThread';
 import StatusUpdatePanel from '../components/tickets/StatusUpdatePanel';
 import AssignModal from '../components/tickets/AssignModal';
+import TicketEditForm from '../components/tickets/TicketEditForm';
+import TicketAuditLog from '../components/tickets/TicketAuditLog';
 
 /**
  * TicketDetailPage Component - Detailed ticket view with comments and admin actions.
@@ -22,11 +24,14 @@ const TicketDetailPage = () => {
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isDeletingAttachment, setIsDeletingAttachment] = useState(null);
   const [lightboxImage, setLightboxImage] = useState(null);
+  const [isEditingTicket, setIsEditingTicket] = useState(false);
+  const [showAuditLog, setShowAuditLog] = useState(false);
 
   const isAdmin = user?.role === 'ADMIN';
   const isTechnician = user?.role === 'TECHNICIAN';
   const isOwner = ticket?.reportedById === user?.id;
-  const canManage = isAdmin || isTechnician || isOwner;
+  const isAssignedTechnician = isTechnician && ticket?.assignedToId === user?.id;
+  const canManageStatus = isAdmin || isAssignedTechnician;
 
   const formatDate = (dateString) => {
     if (!dateString) return '';
@@ -42,11 +47,17 @@ const TicketDetailPage = () => {
 
   const handleStatusUpdated = () => {
     refreshTicket();
+    refreshComments();
   };
 
   const handleAssigned = () => {
     refreshTicket();
     setIsAssignModalOpen(false);
+  };
+
+  const handleEditTicketSaved = () => {
+    setIsEditingTicket(false);
+    refreshTicket();
   };
 
   const handleDownloadAttachment = async (storedFileName, fileName) => {
@@ -161,37 +172,57 @@ const TicketDetailPage = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Main Content */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Ticket Header */}
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
-                <h1 className="text-2xl font-bold text-gray-900">{ticket.title}</h1>
-                <div className="flex gap-2">
-                  <TicketStatusBadge status={ticket.status} />
-                  <PriorityBadge priority={ticket.priority} />
-                  <CategoryBadge category={ticket.category} />
+            {/* Edit Form or Ticket Header */}
+            {isEditingTicket ? (
+              <TicketEditForm
+                ticket={ticket}
+                onSave={handleEditTicketSaved}
+                onCancel={() => setIsEditingTicket(false)}
+              />
+            ) : (
+              <div className="bg-white rounded-lg shadow p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+                  <h1 className="text-2xl font-bold text-gray-900">{ticket.title}</h1>
+                  <div className="flex gap-2">
+                    <TicketStatusBadge status={ticket.status} />
+                    <PriorityBadge priority={ticket.priority} />
+                    <CategoryBadge category={ticket.category} />
+                  </div>
                 </div>
-              </div>
 
-              {/* Description */}
-              <div className="mb-6">
-                <h2 className="text-sm font-medium text-gray-700 mb-2">Description</h2>
-                <p className="text-gray-700 whitespace-pre-wrap">{ticket.description}</p>
-              </div>
-
-              {/* Location & Resource */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div>
-                  <span className="font-medium text-gray-700">Location: </span>
-                  <span className="text-gray-600">{ticket.location}</span>
+                {/* Description */}
+                <div className="mb-6">
+                  <h2 className="text-sm font-medium text-gray-700 mb-2">Description</h2>
+                  <p className="text-gray-700 whitespace-pre-wrap">{ticket.description}</p>
                 </div>
-                {ticket.resourceName && (
+
+                {/* Location & Resource */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                   <div>
-                    <span className="font-medium text-gray-700">Related Resource: </span>
-                    <span className="text-gray-600">{ticket.resourceName}</span>
+                    <span className="font-medium text-gray-700">Location: </span>
+                    <span className="text-gray-600">{ticket.location}</span>
+                  </div>
+                  {ticket.resourceName && (
+                    <div>
+                      <span className="font-medium text-gray-700">Related Resource: </span>
+                      <span className="text-gray-600">{ticket.resourceName}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Edit Button */}
+                {isOwner && (
+                  <div className="mt-6 pt-4 border-t">
+                    <button
+                      onClick={() => setIsEditingTicket(true)}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm font-medium"
+                    >
+                      Edit Ticket
+                    </button>
                   </div>
                 )}
               </div>
-            </div>
+            )}
 
             {/* Attachments */}
             {ticket.attachments && ticket.attachments.length > 0 && (
@@ -250,6 +281,20 @@ const TicketDetailPage = () => {
                 onCommentUpdated={handleCommentUpdated}
                 onCommentDeleted={handleCommentDeleted}
               />
+            </div>
+
+            {/* Change History - Audit Log */}
+            <div>
+              <button
+                onClick={() => setShowAuditLog(!showAuditLog)}
+                className="flex items-center text-blue-600 hover:text-blue-800 text-sm font-medium mb-4"
+              >
+                <svg className={`h-5 w-5 mr-2 transition-transform ${showAuditLog ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+                {showAuditLog ? 'Hide' : 'Show'} Change History
+              </button>
+              {showAuditLog && <TicketAuditLog ticketId={ticket.id} />}
             </div>
           </div>
 
@@ -316,13 +361,14 @@ const TicketDetailPage = () => {
             </div>
 
             {/* Admin/Technician Actions */}
-            {(isAdmin || isTechnician) && canManage && (
+            {(isAdmin || isAssignedTechnician) && canManageStatus && (
               <div className="bg-white rounded-lg shadow p-6">
                 <h3 className="text-sm font-medium text-gray-900 mb-4">Actions</h3>
                 
                 <StatusUpdatePanel
                   ticket={ticket}
                   onStatusUpdated={handleStatusUpdated}
+                  userRole={user?.role}
                 />
 
                 {isAdmin && (

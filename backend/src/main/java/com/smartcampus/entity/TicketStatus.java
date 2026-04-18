@@ -6,6 +6,7 @@ package com.smartcampus.entity;
 public enum TicketStatus {
     OPEN,
     IN_PROGRESS,
+    WAITING_FOR_END_USER_RESPONSE,
     RESOLVED,
     CLOSED,
     REJECTED

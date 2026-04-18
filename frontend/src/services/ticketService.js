@@ -391,6 +391,57 @@ const ticketService = {
       throw new Error(error.response?.data?.message || 'Failed to delete comment');
     }
   },
+
+  // ==================== TICKET EDIT & AUDIT ====================
+
+  /**
+   * Updates ticket details (title, description, category, priority, location, contact info).
+   * @param {number} id - ticket ID
+   * @param {Object} data - update data
+   * @returns {Promise} updated ticket
+   */
+  updateTicketDetails: async (id, data) => {
+    try {
+      const response = await axios.put(`${API_URL}/tickets/${id}`, data, {
+        headers: {
+          ...getAuthHeader(),
+          'Content-Type': 'application/json',
+        },
+      });
+      return response.data;
+    } catch (error) {
+      if (error.response?.status === 401) {
+        localStorage.removeItem('token');
+        window.location.href = '/login';
+      }
+      throw new Error(error.response?.data?.message || 'Failed to update ticket details');
+    }
+  },
+
+  /**
+   * Fetches the audit log/change history for a ticket.
+   * @param {number} ticketId - ticket ID
+   * @param {number} page - page number
+   * @param {number} size - page size
+   * @returns {Promise} paginated audit log entries
+   */
+  getTicketAuditLog: async (ticketId, page = 0, size = 10) => {
+    try {
+      const response = await axios.get(
+        `${API_URL}/tickets/${ticketId}/audit-log?page=${page}&size=${size}`,
+        {
+          headers: getAuthHeader(),
+        }
+      );
+      return response.data;
+    } catch (error) {
+      if (error.response?.status === 401) {
+        localStorage.removeItem('token');
+        window.location.href = '/login';
+      }
+      throw new Error(error.response?.data?.message || 'Failed to fetch audit log');
+    }
+  },
 };
 
 export default ticketService;

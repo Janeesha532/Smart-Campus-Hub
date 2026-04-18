@@ -69,7 +69,7 @@ const Home = () => {
       title: 'My Bookings',
       description: 'View and manage your bookings',
       icon: ClipboardList,
-      path: '/bookings',
+      path: '/bookings/my',
       color: '#06b6d4',
       bgColor: 'rgba(6, 182, 212, 0.1)',
       borderColor: 'rgba(6, 182, 212, 0.2)'
@@ -78,7 +78,7 @@ const Home = () => {
       title: 'My Tickets',
       description: 'Track your incident tickets',
       icon: Wrench,
-      path: '/tickets',
+      path: '/tickets/my',
       color: '#8b5cf6',
       bgColor: 'rgba(139, 92, 246, 0.1)',
       borderColor: 'rgba(139, 92, 246, 0.2)'
@@ -99,7 +99,7 @@ const Home = () => {
       title: 'Admin Dashboard',
       description: 'Manage users, resources, and view analytics',
       icon: Shield,
-      path: '/admin',
+      path: '/admin/dashboard',
       color: '#764ba2',
       bgColor: 'rgba(118, 75, 162, 0.1)',
       borderColor: 'rgba(118, 75, 162, 0.2)'

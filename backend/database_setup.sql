@@ -97,10 +97,10 @@ CREATE TABLE bookings (
 CREATE TABLE tickets (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(150) NOT NULL,
-    category ENUM('MAINTENANCE', 'INCIDENT', 'REQUEST', 'EQUIPMENT_ISSUE', 'FACILITY_ISSUE') NOT NULL,
+    category ENUM('ELECTRICAL', 'PLUMBING', 'IT_EQUIPMENT', 'FURNITURE', 'CLEANLINESS', 'OTHER') NOT NULL,
     description TEXT NOT NULL,
-    priority ENUM('LOW', 'MEDIUM', 'HIGH', 'URGENT') NOT NULL,
-    status ENUM('OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'REJECTED') NOT NULL DEFAULT 'OPEN',
+    priority ENUM('LOW', 'MEDIUM', 'HIGH', 'CRITICAL') NOT NULL,
+    status ENUM('OPEN', 'IN_PROGRESS', 'WAITING_FOR_END_USER_RESPONSE', 'RESOLVED', 'CLOSED', 'REJECTED') NOT NULL DEFAULT 'OPEN',
     location VARCHAR(200) NOT NULL,
     resource_id BIGINT,
     reported_by_id BIGINT NOT NULL,
@@ -193,9 +193,11 @@ CREATE TABLE notifications (
 INSERT INTO users (google_id, email, name, role) VALUES 
 ('sample_admin_google_id', 'admin@smartcampus.local', 'System Administrator', 'ADMIN');
 
--- Sample Technician User
-INSERT INTO users (google_id, email, name, role) VALUES 
-('sample_tech_google_id', 'tech@smartcampus.local', 'Maintenance Technician', 'TECHNICIAN');
+-- Sample Technician Users
+INSERT INTO users (google_id, email, name, role) VALUES
+('sample_tech_google_id_1', 'tech1@smartcampus.local', 'Maintenance Technician One', 'TECHNICIAN'),
+('sample_tech_google_id_2', 'tech2@smartcampus.local', 'Maintenance Technician Two', 'TECHNICIAN'),
+('sample_tech_google_id_3', 'tech3@smartcampus.local', 'Maintenance Technician Three', 'TECHNICIAN');
 
 -- Sample Regular User
 INSERT INTO users (google_id, email, name, role) VALUES 

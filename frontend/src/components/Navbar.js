@@ -13,8 +13,8 @@ const Navbar = () => {
         {isAuthenticated ? (
           <div className="navbar-links">
             <a href="/resources">Resources</a>
-            <a href="/bookings">Bookings</a>
-            <a href="/tickets">Tickets</a>
+            <a href="/bookings/my">Bookings</a>
+            <a href="/tickets/my">Tickets</a>
             
             {/* Notification Bell */}
             <div style={{ position: 'relative' }}>
@@ -33,7 +33,7 @@ const Navbar = () => {
             </div>
             
             {user?.role === 'ADMIN' && (
-              <a href="/admin">Admin</a>
+              <a href="/admin/dashboard">Admin</a>
             )}
             
             <a href="/profile">Profile</a>

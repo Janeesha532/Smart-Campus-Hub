@@ -1,0 +1,12 @@
+-- Adds WAITING_FOR_END_USER_RESPONSE to ticket status enum.
+USE smart_campus;
+
+ALTER TABLE tickets
+MODIFY COLUMN status ENUM(
+  'OPEN',
+  'IN_PROGRESS',
+  'WAITING_FOR_END_USER_RESPONSE',
+  'RESOLVED',
+  'CLOSED',
+  'REJECTED'
+) NOT NULL DEFAULT 'OPEN';

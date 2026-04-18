@@ -130,7 +130,7 @@ const Navbar = () => {
                 Resources
               </Link>
               <Link
-                to="/bookings"
+                to="/bookings/my"
                 style={{
                   color: '#64748b',
                   padding: '8px 16px',
@@ -156,7 +156,7 @@ const Navbar = () => {
                 Bookings
               </Link>
               <Link
-                to="/tickets"
+                to="/tickets/my"
                 style={{
                   color: '#64748b',
                   padding: '8px 16px',

@@ -64,7 +64,7 @@ const TicketForm = () => {
         await ticketService.uploadAttachments(ticketId, files);
       }
 
-      navigate('/tickets');
+      navigate('/tickets/my');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create ticket');
     } finally {
@@ -187,7 +187,7 @@ const TicketForm = () => {
           <button 
             type="button" 
             className="btn btn-secondary" 
-            onClick={() => navigate('/tickets')}
+            onClick={() => navigate('/tickets/my')}
             style={{ marginLeft: '10px' }}
           >
             Cancel

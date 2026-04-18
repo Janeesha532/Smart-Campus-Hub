@@ -16,4 +16,6 @@ public class TicketStatusUpdateDTO {
     private String reason;
 
     private String resolutionNotes;
+
+    private String adminReply;
 }

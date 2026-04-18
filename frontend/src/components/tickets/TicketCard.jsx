@@ -8,6 +8,7 @@ import CategoryBadge from './CategoryBadge';
 const ACCENT = {
   OPEN: '#3b82f6',
   IN_PROGRESS: '#eab308',
+  WAITING_FOR_END_USER_RESPONSE: '#f97316',
   RESOLVED: '#22c55e',
   CLOSED: '#64748b',
   REJECTED: '#ef4444',

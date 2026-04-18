@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import ticketService from '../../services/ticketService';
+import userService from '../../services/userService';
 
 /**
  * AssignModal Component - Modal for assigning a technician to a ticket.
@@ -19,14 +20,14 @@ const AssignModal = ({ isOpen, onClose, ticket, onAssigned }) => {
   }, [isOpen]);
 
   const fetchTechnicians = async () => {
-    // TODO: Replace with actual API call to fetch technicians
-    // For now, using mock data - in production, this should call:
-    // GET /api/admin/users?role=TECHNICIAN
-    setTechnicians([
-      { id: 1, name: 'John Technician', email: 'john@example.com' },
-      { id: 2, name: 'Jane Technician', email: 'jane@example.com' },
-      { id: 3, name: 'Bob Technician', email: 'bob@example.com' },
-    ]);
+    setError(null);
+    try {
+      const techUsers = await userService.getTechnicians();
+      setTechnicians(Array.isArray(techUsers) ? techUsers : []);
+    } catch (err) {
+      setTechnicians([]);
+      setError(err.response?.data?.message || err.message || 'Failed to load technicians');
+    }
   };
 
   const handleSubmit = async () => {
@@ -99,10 +100,15 @@ const AssignModal = ({ isOpen, onClose, ticket, onAssigned }) => {
               <option value="">Choose a technician...</option>
               {technicians.map((tech) => (
                 <option key={tech.id} value={tech.id}>
-                  {tech.name}
+                  {tech.name} ({tech.email})
                 </option>
               ))}
             </select>
+            {technicians.length === 0 && (
+              <p className="mt-2 text-xs text-gray-500">
+                No active technicians found. Add technician users first, then assign the ticket.
+              </p>
+            )}
           </div>
 
           {/* Current Assignment Info */}

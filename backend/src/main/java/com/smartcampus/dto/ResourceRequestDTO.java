@@ -10,9 +10,15 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
 /**
  * DTO for creating or updating a resource.
  * Validates all input fields according to business rules.
+ * 
+ * Financial fields (purchaseCost, purchaseDate) are minimal and only for reference.
+ * Actual depreciation calculations are handled by the AssetDepreciation module.
  */
 @Data
 @Builder
@@ -72,4 +78,17 @@ public class ResourceRequestDTO {
 
     @Size(max = 50, message = "Model must not exceed 50 characters")
     private String model;
+
+    // Financial fields (reference only - actual depreciation managed separately)
+    @Min(value = 0, message = "Purchase cost must be 0 or greater")
+    private BigDecimal purchaseCost;
+
+    private LocalDate purchaseDate;
+
+    // Deprecation fields (for reference/tracking, actual depreciation managed by AssetDepreciation module)
+    private Integer usefulLifeYears;
+
+    private BigDecimal salvageValue;
+
+    private String depreciationMethod;
 }

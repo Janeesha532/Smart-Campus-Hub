@@ -3,17 +3,22 @@ package com.smartcampus.service.impl;
 import com.smartcampus.dto.AttachmentResponseDTO;
 import com.smartcampus.dto.CommentResponseDTO;
 import com.smartcampus.dto.TicketAssignDTO;
+import com.smartcampus.dto.TicketAuditLogDTO;
 import com.smartcampus.dto.TicketRequestDTO;
 import com.smartcampus.dto.TicketResponseDTO;
 import com.smartcampus.dto.TicketStatusUpdateDTO;
+import com.smartcampus.dto.TicketUpdateDTO;
 import com.smartcampus.entity.Comment;
 import com.smartcampus.entity.Resource;
 import com.smartcampus.entity.Ticket;
 import com.smartcampus.entity.TicketAttachment;
+import com.smartcampus.entity.TicketAuditLog;
 import com.smartcampus.entity.TicketCategory;
 import com.smartcampus.entity.TicketPriority;
 import com.smartcampus.entity.TicketStatus;
 import com.smartcampus.entity.User;
+import com.smartcampus.entity.UserRole;
+import com.smartcampus.exception.BadRequestException;
 import com.smartcampus.exception.ForbiddenException;
 import com.smartcampus.exception.InvalidStatusTransitionException;
 import com.smartcampus.exception.ResourceNotFoundException;
@@ -21,6 +26,7 @@ import com.smartcampus.exception.TicketNotFoundException;
 import com.smartcampus.repository.CommentRepository;
 import com.smartcampus.repository.ResourceRepository;
 import com.smartcampus.repository.TicketAttachmentRepository;
+import com.smartcampus.repository.TicketAuditLogRepository;
 import com.smartcampus.repository.TicketRepository;
 import com.smartcampus.repository.UserRepository;
 import com.smartcampus.service.NotificationService;
@@ -31,18 +37,22 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Set;
+
 
 /**
  * Implementation of TicketService.
  * Handles ticket lifecycle with strict status transition validation and access control.
  */
+@Slf4j
 @Service
-@Transactional
 public class TicketServiceImpl implements TicketService {
 
     private final TicketRepository ticketRepository;
@@ -50,31 +60,35 @@ public class TicketServiceImpl implements TicketService {
     private final ResourceRepository resourceRepository;
     private final TicketAttachmentRepository attachmentRepository;
     private final CommentRepository commentRepository;
+    private final TicketAuditLogRepository auditLogRepository;
     private final NotificationService notificationService;
 
     // Valid status transitions based on role
     private static final Set<TicketStatus> ADMIN_TRANSITIONS = Set.of(
-            TicketStatus.OPEN, TicketStatus.IN_PROGRESS, TicketStatus.RESOLVED,
-            TicketStatus.CLOSED, TicketStatus.REJECTED);
+            TicketStatus.OPEN, TicketStatus.IN_PROGRESS, TicketStatus.WAITING_FOR_END_USER_RESPONSE,
+            TicketStatus.RESOLVED, TicketStatus.CLOSED, TicketStatus.REJECTED);
     
     private static final Set<TicketStatus> TECHNICIAN_TRANSITIONS = Set.of(
-            TicketStatus.IN_PROGRESS, TicketStatus.RESOLVED, TicketStatus.REJECTED);
+            TicketStatus.IN_PROGRESS, TicketStatus.WAITING_FOR_END_USER_RESPONSE, TicketStatus.RESOLVED, TicketStatus.REJECTED);
 
     public TicketServiceImpl(TicketRepository ticketRepository,
                               UserRepository userRepository,
                               ResourceRepository resourceRepository,
                               TicketAttachmentRepository attachmentRepository,
                               CommentRepository commentRepository,
+                              TicketAuditLogRepository auditLogRepository,
                               NotificationService notificationService) {
         this.ticketRepository = ticketRepository;
         this.userRepository = userRepository;
         this.resourceRepository = resourceRepository;
         this.attachmentRepository = attachmentRepository;
         this.commentRepository = commentRepository;
+        this.auditLogRepository = auditLogRepository;
         this.notificationService = notificationService;
     }
 
     @Override
+    @Transactional
     public TicketResponseDTO createTicket(TicketRequestDTO dto, Long userId) {
         User reporter = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
@@ -99,7 +113,12 @@ public class TicketServiceImpl implements TicketService {
                 .build();
 
         Ticket saved = ticketRepository.save(ticket);
-        notificationService.notifyOnTicketCreated(saved);
+        // Notifications disabled temporarily - will be re-enabled with async fix
+        // try {
+        //     notificationService.notifyOnTicketCreated(saved);
+        // } catch (Exception e) {
+        //     log.warn("Failed to send ticket creation notification: {}", e.getMessage());
+        // }
 
         return mapToDTO(saved);
     }
@@ -173,10 +192,17 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    @Transactional
     public TicketResponseDTO updateTicketStatus(Long ticketId, TicketStatusUpdateDTO dto,
                                                  Long userId, String role) {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new TicketNotFoundException(ticketId));
+
+        if ("TECHNICIAN".equals(role)) {
+            if (ticket.getAssignedTo() == null || !ticket.getAssignedTo().getId().equals(userId)) {
+                throw new ForbiddenException("Technicians can only update status for tickets assigned to them");
+            }
+        }
 
         TicketStatus currentStatus = ticket.getStatus();
         TicketStatus newStatus;
@@ -202,21 +228,57 @@ public class TicketServiceImpl implements TicketService {
             ticket.setResolutionNotes(dto.getResolutionNotes());
         }
 
-        if (currentStatus == newStatus) {
-            return mapToDTO(ticket);
+        boolean hasAdminReply = dto.getAdminReply() != null && !dto.getAdminReply().isBlank();
+
+        if (newStatus == TicketStatus.WAITING_FOR_END_USER_RESPONSE && !hasAdminReply) {
+            throw new InvalidStatusTransitionException(
+                    "Please include a message describing what information is needed from the user");
         }
 
-        ticket.setStatus(newStatus);
+        if (currentStatus != newStatus) {
+            ticket.setStatus(newStatus);
+        }
+
         Ticket updated = ticketRepository.save(ticket);
+
+        // Allow admin/technician reply even if status remains unchanged.
+        if (hasAdminReply) {
+            Comment adminComment = new Comment();
+            adminComment.setTicket(updated);
+            User admin = userRepository.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            adminComment.setAuthor(admin);
+            adminComment.setContent("[Status Update to " + newStatus + "] " + dto.getAdminReply());
+            commentRepository.save(adminComment);
+        }
 
         String detail = null;
         if (newStatus == TicketStatus.REJECTED && dto.getReason() != null && !dto.getReason().isBlank()) {
             detail = "Reason: " + dto.getReason();
+        } else if (newStatus == TicketStatus.WAITING_FOR_END_USER_RESPONSE) {
+            String waitingPrompt = hasAdminReply
+                    ? dto.getAdminReply().trim()
+                    : "The technician needs additional information to continue this request.";
+            detail = "Action required: Please provide more details. " + waitingPrompt;
         } else if ((newStatus == TicketStatus.RESOLVED || newStatus == TicketStatus.CLOSED)
                 && dto.getResolutionNotes() != null && !dto.getResolutionNotes().isBlank()) {
             detail = "Notes: " + dto.getResolutionNotes();
         }
-        notificationService.notifyOnTicketStatusChanged(updated, detail);
+        final String detailNote = detail;
+
+        // Extract values before calling notification to avoid lazy loading issues
+        Long updatedTicketId = updated.getId();
+        Long reporterId = updated.getReportedBy().getId();
+        String ticketTitle = updated.getTitle();
+        String statusName = updated.getStatus().name();
+
+        runAfterCommit(() -> {
+            try {
+                notificationService.notifyTicketStatusChanged(updatedTicketId, reporterId, ticketTitle, statusName, detailNote);
+            } catch (Exception e) {
+                log.warn("Failed to send ticket status change notification: {}", e.getMessage());
+            }
+        });
 
         return mapToDTO(updated);
     }
@@ -227,9 +289,12 @@ public class TicketServiceImpl implements TicketService {
      * Valid transitions:
      * - OPEN → IN_PROGRESS (ADMIN or TECHNICIAN)
      * - OPEN → REJECTED (ADMIN only)
+     * - IN_PROGRESS → WAITING_FOR_END_USER_RESPONSE (ADMIN or TECHNICIAN)
      * - IN_PROGRESS → RESOLVED (ADMIN or TECHNICIAN)
      * - IN_PROGRESS → REJECTED (ADMIN only)
-     * - RESOLVED → CLOSED (ADMIN only)
+     * - WAITING_FOR_END_USER_RESPONSE → IN_PROGRESS (ADMIN or TECHNICIAN)
+     * - WAITING_FOR_END_USER_RESPONSE → RESOLVED (ADMIN or TECHNICIAN)
+     * - RESOLVED → CLOSED (ADMIN or TECHNICIAN)
      * 
      * @throws InvalidStatusTransitionException if transition is not allowed
      * @throws ForbiddenException if role doesn't have permission for this transition
@@ -260,15 +325,21 @@ public class TicketServiceImpl implements TicketService {
                 }
                 break;
             case IN_PROGRESS:
-                if (target == TicketStatus.RESOLVED) {
+                if (target == TicketStatus.WAITING_FOR_END_USER_RESPONSE
+                        || target == TicketStatus.RESOLVED) {
                     valid = isAdmin || isTechnician;
                 } else if (target == TicketStatus.REJECTED) {
                     valid = isAdmin;
                 }
                 break;
+            case WAITING_FOR_END_USER_RESPONSE:
+                if (target == TicketStatus.IN_PROGRESS || target == TicketStatus.RESOLVED) {
+                    valid = isAdmin || isTechnician;
+                }
+                break;
             case RESOLVED:
                 if (target == TicketStatus.CLOSED) {
-                    valid = isAdmin;
+                    valid = isAdmin || isTechnician;
                 }
                 break;
             default:
@@ -281,6 +352,7 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    @Transactional
     public TicketResponseDTO assignTechnician(Long ticketId, TicketAssignDTO dto, Long adminId) {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new TicketNotFoundException(ticketId));
@@ -288,8 +360,13 @@ public class TicketServiceImpl implements TicketService {
         User technician = userRepository.findById(dto.getTechnicianId())
                 .orElseThrow(() -> new ResourceNotFoundException("Technician not found with id: " + dto.getTechnicianId()));
 
-        // TODO: Verify technician has TECHNICIAN role
-        // This would require access to a UserRole/Role entity
+        if (technician.getRole() != UserRole.TECHNICIAN) {
+            throw new BadRequestException("Selected user is not a technician");
+        }
+
+        if (Boolean.FALSE.equals(technician.getEnabled())) {
+            throw new BadRequestException("Selected technician account is disabled");
+        }
 
         ticket.setAssignedTo(technician);
         
@@ -299,12 +376,19 @@ public class TicketServiceImpl implements TicketService {
         }
 
         Ticket updated = ticketRepository.save(ticket);
-        notificationService.notifyOnTicketAssigned(updated, technician);
+        runAfterCommit(() -> {
+            try {
+                notificationService.notifyOnTicketAssigned(updated, technician);
+            } catch (Exception e) {
+                log.warn("Failed to send ticket assignment notification: {}", e.getMessage());
+            }
+        });
 
         return mapToDTO(updated);
     }
 
     @Override
+    @Transactional
     public void deleteTicket(Long ticketId, Long userId, String role) {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new TicketNotFoundException(ticketId));
@@ -327,8 +411,28 @@ public class TicketServiceImpl implements TicketService {
             deleteAttachmentFile(attachment.getStoredFileName());
         }
 
-        notificationService.notifyOnTicketDeleted(ticket, isAdmin);
+        runAfterCommit(() -> {
+            try {
+                notificationService.notifyOnTicketDeleted(ticket, isAdmin);
+            } catch (Exception e) {
+                log.warn("Failed to send ticket deletion notification: {}", e.getMessage());
+            }
+        });
         ticketRepository.delete(ticket);
+    }
+
+    private void runAfterCommit(Runnable task) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            task.run();
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                task.run();
+            }
+        });
     }
 
     /**
@@ -384,6 +488,108 @@ public class TicketServiceImpl implements TicketService {
                 .downloadUrl("/api/tickets/attachments/" + attachment.getStoredFileName())
                 .uploadedByName(attachment.getUploadedBy() != null ? attachment.getUploadedBy().getName() : null)
                 .uploadedAt(attachment.getUploadedAt())
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public TicketResponseDTO updateTicketDetails(Long ticketId, TicketUpdateDTO dto, Long userId, String role) {
+        Ticket ticket = ticketRepository.findById(ticketId)
+                .orElseThrow(() -> new TicketNotFoundException(ticketId));
+
+        // Access control: only ticket reporter or admin can update
+        if (!("ADMIN".equals(role) || ticket.getReportedBy().getId().equals(userId))) {
+            throw new ForbiddenException("You can only update your own tickets");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+
+        Resource resource = null;
+        if (dto.getResourceId() != null) {
+            resource = resourceRepository.findById(dto.getResourceId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Resource not found with id: " + dto.getResourceId()));
+        }
+
+        // Record changes in audit log
+        recordFieldChange(ticket, "title", ticket.getTitle(), dto.getTitle(), user);
+        recordFieldChange(ticket, "description", ticket.getDescription(), dto.getDescription(), user);
+        recordFieldChange(ticket, "category", ticket.getCategory().name(), dto.getCategory(), user);
+        recordFieldChange(ticket, "priority", ticket.getPriority().name(), dto.getPriority(), user);
+        recordFieldChange(ticket, "location", ticket.getLocation(), dto.getLocation(), user);
+        recordFieldChange(ticket, "preferredContactEmail", ticket.getPreferredContactEmail(), dto.getPreferredContactEmail(), user);
+        recordFieldChange(ticket, "preferredContactPhone", ticket.getPreferredContactPhone(), dto.getPreferredContactPhone(), user);
+        
+        if (dto.getResourceId() != null) {
+            Long oldResourceId = ticket.getResource() != null ? ticket.getResource().getId() : null;
+            recordFieldChange(ticket, "resource", oldResourceId != null ? oldResourceId.toString() : null, 
+                    dto.getResourceId().toString(), user);
+        }
+
+        // Update ticket fields
+        ticket.setTitle(dto.getTitle());
+        ticket.setDescription(dto.getDescription());
+        ticket.setCategory(TicketCategory.valueOf(dto.getCategory().toUpperCase()));
+        ticket.setPriority(TicketPriority.valueOf(dto.getPriority().toUpperCase()));
+        ticket.setLocation(dto.getLocation());
+        ticket.setPreferredContactEmail(dto.getPreferredContactEmail());
+        ticket.setPreferredContactPhone(dto.getPreferredContactPhone());
+        ticket.setResource(resource);
+
+        Ticket updated = ticketRepository.save(ticket);
+        return mapToDTO(updated);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<TicketAuditLogDTO> getTicketAuditLog(Long ticketId, int page, int size) {
+        // Verify ticket exists
+        ticketRepository.findById(ticketId)
+                .orElseThrow(() -> new TicketNotFoundException(ticketId));
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "changedAt"));
+        Page<TicketAuditLog> auditLogs = auditLogRepository.findByTicketIdOrderByChangedAtDesc(ticketId, pageable);
+
+        return auditLogs.map(this::mapAuditLogToDTO);
+    }
+
+    /**
+     * Records a field change in the audit log if the values differ.
+     */
+    private void recordFieldChange(Ticket ticket, String fieldName, String oldValue, String newValue, User changedBy) {
+        // Only log if values actually changed
+        if ((oldValue == null && newValue == null) || (oldValue != null && oldValue.equals(newValue))) {
+            return;
+        }
+
+        String changeSummary = String.format("Changed %s from '%s' to '%s'", fieldName, oldValue != null ? oldValue : "empty", newValue != null ? newValue : "empty");
+
+        TicketAuditLog auditLog = TicketAuditLog.builder()
+                .ticket(ticket)
+                .changedBy(changedBy)
+                .fieldName(fieldName)
+                .oldValue(oldValue)
+                .newValue(newValue)
+                .changeSummary(changeSummary)
+                .build();
+
+        auditLogRepository.save(auditLog);
+    }
+
+    /**
+     * Maps a TicketAuditLog entity to its DTO representation.
+     */
+    private TicketAuditLogDTO mapAuditLogToDTO(TicketAuditLog auditLog) {
+        return TicketAuditLogDTO.builder()
+                .id(auditLog.getId())
+                .ticketId(auditLog.getTicket().getId())
+                .changedById(auditLog.getChangedBy().getId())
+                .changedByName(auditLog.getChangedBy().getName())
+                .changedAt(auditLog.getChangedAt())
+                .fieldName(auditLog.getFieldName())
+                .oldValue(auditLog.getOldValue())
+                .newValue(auditLog.getNewValue())
+                .changeSummary(auditLog.getChangeSummary())
                 .build();
     }
 }
